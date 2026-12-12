@@ -209,3 +209,25 @@ label { display:block; margin:16px 0; font-size:14px; } input[type=range] { widt
 .qs pre { background:none; border:0; margin:0; padding:12px 18px 16px; font-size:13px; line-height:1.75; color:#eaeaea; white-space:pre; overflow-x:auto; max-height:none; word-break:normal; }
 .qs pre i { color:var(--dim); font-style:normal; user-select:none; } .qs pre em { color:#6f6f6f; font-style:normal; }
 @media (max-width:900px) { .qs pre { font-size:11.5px; } }
+
+/* ---------- landing alignment fixes ---------- */
+.landing h2.st { font-family:var(--display); font-size:clamp(34px,4.4vw,56px); font-weight:600; text-transform:none; letter-spacing:-.04em; color:#fff; line-height:1.05; margin:0 0 16px; }
+.sect { min-height:0; padding:140px 32px 0; }
+.sect + .quote { margin-top:40px; }
+.sect > p.center.mut { margin-left:auto; margin-right:auto; }
+.sect > p.small { margin-top:32px; font-size:14px; }
+.three, .rules, .flow, .timeline { width:100%; }
+.timeline { width:min(780px,100%); }
+.qin { width:100%; }
+.meta { flex-wrap:wrap; justify-content:center; row-gap:6px; }
+.tag { white-space:nowrap; max-width:100%; }
+.lane span { white-space:nowrap; }
+.foot { max-width:none; align-items:center; }
+@media (max-width:900px) {
+  .sect { padding:96px 16px 0; }
+  .tag { font-size:12.5px; gap:8px; }
+  .qs { margin-top:24px; }
+  .flow { gap:16px; } .lane span { white-space:normal; }
+  .node { padding:18px; }
+  .stats b { font-size:34px; }
+}
