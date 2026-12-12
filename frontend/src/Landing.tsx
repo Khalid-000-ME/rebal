@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { api, type State } from "./api";
 
 const scan = (tx: string) => `https://preprod.cardanoscan.io/transaction/${tx}`;
 
@@ -12,142 +13,277 @@ const PROOF: [string, string, string | null][] = [
   ["Owner buys collateral back and keeps 217 ADA of equity", "On-chain", "4c228d12a4fb802333e98006998e5de63da42a47d45481c0aff1a1b034b1d20f"],
 ];
 
-/** Adds .in to elements with .reveal once they scroll into view. */
-function useReveal() {
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const els = ref.current?.querySelectorAll(".reveal") ?? [];
-    const io = new IntersectionObserver(
-      (es) => es.forEach((e) => e.isIntersecting && e.target.classList.add("in")),
-      { threshold: 0.15 },
-    );
-    els.forEach((el) => io.observe(el));
-    return () => io.disconnect();
-  }, []);
-  return ref;
-}
+const QUOTE =
+  "Give an AI agent a job, not your keys. It watches your loan all night, and when someone tricks it, the chain says no. *The AI was fooled,* the money wasn't.";
 
-/** A looping story: price falls, health drops, the agent tops up, health recovers. */
-function StoryGauge() {
-  const frames = [
-    { price: 0.45, health: 1.32, msg: "All good. The agent is watching." },
-    { price: 0.42, health: 1.24, msg: "ADA price is slipping…" },
-    { price: 0.4, health: 1.17, msg: "Health below 1.20. Danger zone!" },
-    { price: 0.4, health: 1.17, msg: "Agent asks the vault for 306 ADA…" },
-    { price: 0.4, health: 1.5, msg: "Saved. Health back to 1.50 ✓" },
+const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+export const Logo = ({ size = 28 }: { size?: number }) => (
+  <svg width={size} height={size} viewBox="0 0 28 28" aria-hidden="true">
+    <rect width="28" height="28" rx="8" fill="#fff" />
+    <path d="M14 6.5 20.5 9v5c0 4-2.8 6.6-6.5 7.8C10.3 20.6 7.5 18 7.5 14V9z" fill="none" stroke="#000" strokeWidth="2.1" strokeLinejoin="round" />
+    <path d="m11 14 2.2 2.2 4-4.4" fill="none" stroke="#000" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);
+
+const Arrow = () => (
+  <svg className="arr" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+    <path d="M3 8h10M9 4l4 4-4 4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);
+const Chev = () => (
+  <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
+    <path d="m6 4 4 4-4 4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);
+const I = ({ d }: { d: string }) => (
+  <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
+    <path d={d} fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);
+
+/** The floating product mock. Uses live preprod numbers when the API is up. */
+function Dash({ s }: { s: State | null }) {
+  const health = s && !s.closed ? (Number(s.healthBps) / 10000).toFixed(2) : "1.50";
+  const reserve = s?.vault ? Math.round(Number(s.vault.lovelace) / 1e6).toLocaleString() : "493";
+  const price = s ? `$${(Number(s.priceE6) / 1e6).toFixed(2)}` : "$0.40";
+  const escrow = s?.escrow ? Math.round(Number(s.escrow.lovelace) / 1e6) : 20;
+  const kpis: [string, string, string, boolean?][] = [
+    ["Loan health", health, "target 1.50 · trigger 1.20"],
+    ["Shield reserve", `${reserve} ₳`, "only to your own positions"],
+    ["ADA price", price, "oracle · fresh"],
+    ["Escrow", `${escrow} ₳`, "5 ₳ per successful save", true],
   ];
-  const [i, setI] = useState(0);
-  useEffect(() => {
-    const id = setInterval(() => setI((x) => (x + 1) % frames.length), 2200);
-    return () => clearInterval(id);
-  }, []);
-  const f = frames[i];
-  const pct = Math.min(100, ((f.health - 0.8) / 1.0) * 100);
-  const zone = f.health < 1.2 ? "danger" : f.health < 1.5 ? "warn" : "ok";
+  const guards: [string, number, string][] = [
+    ["Direction", 100, "pass"],
+    ["Need bound", 100, "pass"],
+    ["Rate limit", 72, "1 / day used"],
+    ["Session", 88, "key valid"],
+  ];
   return (
-    <div className="story">
-      <div className="story-top">
-        <div><small>ADA price</small><b>${f.price.toFixed(2)}</b></div>
-        <div><small>Loan health</small><b className={zone}>{f.health.toFixed(2)}</b></div>
+    <div className="dash" role="img" aria-label="Agent Shield monitor: loan health, reserve, price, escrow, health chart and the four on-chain guards">
+      <aside className="dside">
+        <div className="dlogo"><Logo size={20} /> Agent Shield</div>
+        {[
+          ["Monitor", "M2 13V8m4 5V4m4 9V7m4 6V2", true],
+          ["Activity", "M2 8h3l2-5 2 10 2-5h3", false],
+          ["Policy", "M8 1.5 13.5 4v4c0 3.5-2.4 5.6-5.5 6.5C4.9 13.6 2.5 11.5 2.5 8V4z", false],
+          ["Attack lab", "M8 2v6m0 3v1M2 14h12L8 2z", false],
+        ].map(([t, d, on]) => (
+          <div key={t as string} className={`drow ${on ? "on" : ""}`}><I d={d as string} />{t}</div>
+        ))}
+        <div className="dgroup">Safety nets</div>
+        <div className="drow"><I d="M2 5h12v8H2zM5 5V3h6v2" />Escrow</div>
+        <div className="drow"><I d="M8 2a6 6 0 1 0 6 6M8 4v4l3 2" />Buyback</div>
+      </aside>
+      <div className="dmain">
+        <div className="dtop">
+          <div><b>Live monitor</b> <span>Cardano preprod</span></div>
+          <div className="chips"><span>AI agent · online</span><span>Keeper · standby</span><span className="w">Withdraw</span></div>
+        </div>
+        <div className="kpis">
+          {kpis.map(([l, v, d, m]) => (
+            <div key={l} className="kpi"><small>{l}</small><b>{v}</b><em className={m ? "m" : ""}>{d}</em></div>
+          ))}
+        </div>
+        <div className="drowb">
+          <div className="panel">
+            <div className="ph"><b>Loan health</b><span>price crash → agent save</span></div>
+            <svg viewBox="0 0 520 250" preserveAspectRatio="none">
+              {[50, 100, 150, 200].map((y) => <line key={y} x1="0" x2="520" y1={y} y2={y} stroke="rgba(255,255,255,.06)" />)}
+              <line x1="0" x2="520" y1="150" y2="150" stroke="rgba(255,255,255,.35)" strokeDasharray="5 6" />
+              <defs><linearGradient id="ga" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#fff" stopOpacity=".28" /><stop offset="1" stopColor="#fff" stopOpacity="0" /></linearGradient></defs>
+              <path d="M0 110 C60 105 110 112 160 125 S250 175 290 180 L300 180 C320 120 330 70 360 66 S460 62 520 60 L520 250 L0 250Z" fill="url(#ga)" />
+              <path d="M0 110 C60 105 110 112 160 125 S250 175 290 180 L300 180 C320 120 330 70 360 66 S460 62 520 60" fill="none" stroke="#fff" strokeWidth="2" />
+              <circle cx="300" cy="180" r="4.5" fill="#000" stroke="#fff" strokeWidth="2" />
+              <text x="306" y="200" fill="#8c8c8c" fontSize="11">agent tops up 306 ₳</text>
+              <text x="6" y="144" fill="#6a6a6a" fontSize="10">trigger 1.20</text>
+              <circle cx="516" cy="60" r="4.5" fill="#fff" />
+            </svg>
+          </div>
+          <div className="panel">
+            <div className="ph"><b>On-chain guards</b><span>4 of 4 enforced</span></div>
+            {guards.map(([l, p, v]) => (
+              <div key={l} className="goal">
+                <div><span>{l}</span><span>{v}</span></div>
+                <i><u style={{ width: `${p}%` }} /></i>
+              </div>
+            ))}
+          </div>
+        </div>
       </div>
-      <div className="bar"><div className={`fill ${zone}`} style={{ width: `${pct}%` }} />
-        <div className="mark liqmark" style={{ left: "20%" }} />
-        <div className="mark" style={{ left: "40%" }} />
-        <div className="mark target" style={{ left: "70%" }} />
-      </div>
-      <div className="legend"><span>1.0 liquidated</span><span>1.2 act</span><span>1.5 target</span></div>
-      <p key={i} className="story-msg">{f.msg}</p>
-      {i === 3 && <div className="coin-fly">₳</div>}
     </div>
   );
 }
 
 export function Landing({ onEnter }: { onEnter: (demo: boolean) => void }) {
-  const ref = useReveal();
-  return (
-    <div className="landing" ref={ref}>
-      <div className="orb o1" /><div className="orb o2" />
-      <nav className="lnav">
-        <div className="brand"><span className="logo pulse">◆</span> Agent Shield</div>
-        <div className="lnav-r">
-          <a href="#how">How it works</a><a href="#proof">Proof</a>
-          <button onClick={() => onEnter(false)}>Open the app →</button>
-        </div>
-      </nav>
+  const hero = useRef<HTMLElement>(null);
+  const copy = useRef<HTMLDivElement>(null);
+  const wrap = useRef<HTMLDivElement>(null);
+  const words = useRef<HTMLParagraphElement>(null);
+  const root = useRef<HTMLDivElement>(null);
+  const [s, setS] = useState<State | null>(null);
 
-      <section className="hero">
-        <div className="hero-l">
-          <span className="pill">Cardano · Aiken · Plutus V3 · live on preprod</span>
-          <h1>Let an AI guard your loan.<br /><span className="grad">It can save your money, never take it.</span></h1>
-          <p className="lead">
-            Crypto loans get liquidated when prices crash, often at 3 a.m. Agent Shield lets an AI agent
-            top up your collateral automatically, while Cardano smart contracts make sure the agent
-            can <b>only</b> send your reserve to <b>your own</b> loan, in the <b>right amount</b>.
-          </p>
-          <div className="cta">
-            <button onClick={() => onEnter(false)}>See it live</button>
-            <button className="ghost" onClick={() => onEnter(true)}>Try to hack it 🛡</button>
+  useEffect(() => {
+    api.state().then(setS).catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    const w = wrap.current!;
+    const size = () => {
+      const k = w.clientWidth / 1024;
+      w.style.setProperty("--k", String(k));
+      w.style.height = `${620 * k}px`;
+    };
+    const spans = Array.from(words.current?.querySelectorAll<HTMLSpanElement>("span.w") ?? []);
+    const io = new IntersectionObserver((es) => es.forEach((e) => e.isIntersecting && e.target.classList.add("vis")), { threshold: 0.15 });
+    root.current?.querySelectorAll(".reveal").forEach((el) => io.observe(el));
+    let raf = 0;
+    const frame = () => {
+      raf = 0;
+      if (reduced()) {
+        spans.forEach((sp) => { sp.style.opacity = "1"; sp.style.color = "#fff"; });
+        return;
+      }
+      const h = hero.current!.getBoundingClientRect();
+      const t = clamp(-h.top / h.height);
+      copy.current!.style.transform = `translateY(${-200 * t}px)`;
+      copy.current!.style.opacity = String(1 - clamp(t / 0.5));
+      w.style.transform = `translateY(${-250 * t}px)`;
+      const r = words.current!.getBoundingClientRect();
+      let pr = clamp((innerHeight - r.top) / (innerHeight * 0.3 + r.height));
+      if (scrollY + innerHeight >= document.documentElement.scrollHeight - 4) pr = 1;
+      const n = spans.length;
+      spans.forEach((sp, i) => {
+        const l = clamp((pr - i / n) * n);
+        sp.style.opacity = String(0.2 + 0.8 * l);
+        sp.style.color = `hsl(0 0% ${35 + 65 * l}%)`;
+      });
+    };
+    const on = () => { if (!raf) raf = requestAnimationFrame(frame); };
+    const onResize = () => { size(); on(); };
+    size(); frame();
+    addEventListener("scroll", on, { passive: true });
+    addEventListener("resize", onResize);
+    return () => { removeEventListener("scroll", on); removeEventListener("resize", onResize); io.disconnect(); };
+  }, []);
+
+  const parts = QUOTE.split(/(\*[^*]+\*)/).flatMap((chunk) =>
+    chunk.startsWith("*") ? chunk.slice(1, -1).split(" ").filter(Boolean).map((t) => ({ t, serif: true })) : chunk.split(" ").filter(Boolean).map((t) => ({ t, serif: false })),
+  );
+
+  return (
+    <div className="landing" ref={root}>
+      <section id="hero" ref={hero}>
+        <div className="bg" aria-hidden="true">
+          <div className="pin">
+            <div className="vframe"><div className="fallback" /></div>
           </div>
         </div>
-        <div className="hero-r"><StoryGauge /></div>
+
+        <nav className="lnav">
+          <div className="lleft">
+            <a className="lbrand" href="#hero"><Logo /> Agent Shield</a>
+            <div className="links">
+              <a href="#hero" aria-current="page">Home</a>
+              <a href="#how">How it works</a>
+              <a href="#guards">Guards</a>
+              <a href="#proof">Proof</a>
+            </div>
+          </div>
+          <div className="lright">
+            <a className="ghostlink" href="#" onClick={(e) => { e.preventDefault(); onEnter(true); }}>Attack lab</a>
+            <button className="signin" onClick={() => onEnter(false)}>Open app</button>
+          </div>
+        </nav>
+
+        <div id="copy" ref={copy}>
+          <a className="tag liquid-glass in" style={{ "--y": "10px", "--d": ".5s" } as React.CSSProperties} href="#proof">
+            <span className="new">Live</span><span>Running on Cardano preprod</span><Chev />
+          </a>
+          <h1 className="in" style={{ "--t": ".1s" } as React.CSSProperties}>
+            Your AI agent.<br />Your money <span className="serif">stays yours.</span>
+          </h1>
+          <p className="subtitle in" style={{ "--t": ".2s" } as React.CSSProperties}>
+            Agent Shield lets an AI top up your loan before it gets liquidated,<br /> while Cardano smart contracts make sure it can never send your money anywhere else.
+          </p>
+          <div className="ctas in" style={{ "--t": ".3s" } as React.CSSProperties}>
+            <button className="start" onClick={() => onEnter(false)}>Open live monitor <Arrow /></button>
+            <button className="demo" onClick={() => onEnter(true)}>
+              <span className="play"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 1l7 4-7 4z" fill="currentColor" /></svg></span>
+              Try to hack it
+            </button>
+          </div>
+          <div className="meta in" style={{ "--t": ".36s" } as React.CSSProperties}>
+            <span><i>✓</i> 4 on-chain guards</span><span><i>✓</i> 6 scenes proven on preprod</span>
+          </div>
+        </div>
+
+        <div className="stagearea in" style={{ "--y": "40px", "--d": ".8s", "--t": ".4s" } as React.CSSProperties}>
+          <div id="dashwrap" ref={wrap}>
+            <div id="dashk"><Dash s={s} /></div>
+          </div>
+        </div>
+        <div className="fade" />
       </section>
 
       <section className="sect reveal">
-        <h2 className="st">The problem in one picture</h2>
+        <h2 className="st">The problem, <span className="serif">simply.</span></h2>
         <div className="three">
-          <div className="pcard"><div className="emoji">📉</div><h3>Prices crash fast</h3><p>A 15% drop can push a healthy loan to liquidation before you wake up.</p></div>
-          <div className="pcard"><div className="emoji">🤖</div><h3>Bots could help…</h3><p>An AI agent can watch 24/7 and react in seconds.</p></div>
-          <div className="pcard"><div className="emoji">🔓</div><h3>…but bots get hacked</h3><p>Give an AI your keys and one bad prompt can drain your wallet.</p></div>
+          <div className="pcard liquid-glass"><div className="num">01</div><h3>Prices crash fast</h3><p>A 15% drop can push a healthy loan to liquidation before you wake up.</p></div>
+          <div className="pcard liquid-glass"><div className="num">02</div><h3>Bots could help…</h3><p>An AI agent can watch 24/7 and react in seconds.</p></div>
+          <div className="pcard liquid-glass"><div className="num">03</div><h3>…but bots get hacked</h3><p>Hand an AI your keys and one bad prompt can drain your wallet.</p></div>
         </div>
       </section>
 
       <section id="how" className="sect reveal">
-        <h2 className="st">How Agent Shield fixes it</h2>
-        <p className="center mut">Your reserve sits in a vault. The agent can ask it to pay, but the blockchain decides.</p>
+        <h2 className="st">The agent asks. <span className="serif">The chain decides.</span></h2>
+        <p className="center mut">Your reserve sits in a vault. Every payout the agent requests is checked by Cardano before it happens.</p>
         <div className="flow">
-          <div className="node vault">🏦<span>Your vault<br /><small>800 ADA reserve</small></span></div>
+          <div className="node liquid-glass"><b>Your vault</b><small>reserve in ADA</small></div>
           <div className="lanes">
-            <div className="lane good"><div className="track"><i /></div><span>✅ to your own loan, right amount</span></div>
-            <div className="lane good"><div className="track"><i style={{ animationDelay: ".8s" }} /></div><span>✅ back to you, any time</span></div>
-            <div className="lane bad"><div className="track"><i /><b className="wall">⛔</b></div><span>❌ to an attacker's loan</span></div>
-            <div className="lane bad"><div className="track"><i style={{ animationDelay: ".6s" }} /><b className="wall">⛔</b></div><span>❌ more than the loan needs</span></div>
+            <div className="lane good"><div className="track"><i /></div><span>✓ to your own loan, right amount</span></div>
+            <div className="lane good"><div className="track"><i style={{ animationDelay: ".8s" }} /></div><span>✓ back to you, any time</span></div>
+            <div className="lane bad"><div className="track"><i /><b className="wall">✕</b></div><span>✕ to an attacker's loan</span></div>
+            <div className="lane bad"><div className="track"><i style={{ animationDelay: ".6s" }} /><b className="wall">✕</b></div><span>✕ more than the loan needs</span></div>
           </div>
-          <div className="node loan">💳<span>Your loan<br /><small>stays healthy</small></span></div>
+          <div className="node liquid-glass"><b>Your loan</b><small>stays healthy</small></div>
         </div>
       </section>
 
-      <section className="sect reveal">
-        <h2 className="st">Four guards check every move</h2>
+      <section id="guards" className="sect reveal">
+        <h2 className="st">Four guards. <span className="serif">Every move.</span></h2>
         <div className="rules">
           {[
-            ["🧭", "Direction", "Money may only go to the owner's own positions, or back to the owner."],
-            ["📏", "Need bound", "Never more than the oracle says the loan needs to reach its target (+2%)."],
-            ["⏱", "Rate limit", "A cooldown between saves, and a daily spending cap."],
-            ["🔑", "Session", "The agent's key expires. If the agent goes silent, a backup keeper may act."],
-          ].map(([e, t, d], i) => (
-            <div key={t} className="rule" style={{ animationDelay: `${i * 0.12}s` }}>
-              <div className="rule-ico">{e}</div><h3>{t}</h3><p>{d}</p>
+            ["Direction", "Money may only go to the owner's own positions, or back to the owner."],
+            ["Need bound", "Never more than the oracle says the loan needs to reach its target (+2%)."],
+            ["Rate limit", "A cooldown between saves, and a daily spending cap."],
+            ["Session", "The agent's key expires. If the agent goes silent, a backup keeper may act."],
+          ].map(([t, d], i) => (
+            <div key={t} className="rule liquid-glass" style={{ animationDelay: `${i * 0.12}s` }}>
+              <div className="num">0{i + 1}</div><h3>{t}</h3><p>{d}</p>
             </div>
           ))}
         </div>
-        <p className="center mut small">Each guard is a separate Aiken "withdraw-0" script. All four must pass or the transaction is rejected, whatever the AI says.</p>
+        <p className="center mut small">Each guard is its own Aiken "withdraw-0" script. All four must pass or the transaction is rejected, whatever the AI says.</p>
       </section>
 
       <section className="sect reveal">
-        <h2 className="st">Safety nets on top</h2>
+        <h2 className="st">Safety nets <span className="serif">on top.</span></h2>
         <div className="three">
-          <div className="pcard"><div className="emoji">🛟</div><h3>Keeper fallback</h3><p>If the AI is offline, anyone can perform the same tightly-checked save after a grace period.</p></div>
-          <div className="pcard"><div className="emoji">💸</div><h3>Pay per save</h3><p>The agent or keeper earns a small fee from an escrow, only for a successful save.</p></div>
-          <div className="pcard"><div className="emoji">⏳</div><h3>Grace Buyback</h3><p>Even if liquidated, your collateral waits in a vault so you can buy it back at a fair price and keep your equity.</p></div>
+          <div className="pcard liquid-glass"><h3>Keeper fallback</h3><p>If the AI is offline, a keeper can perform the same tightly-checked save after a grace period.</p></div>
+          <div className="pcard liquid-glass"><h3>Pay per save</h3><p>The agent or keeper earns a small fee from an escrow, only for a successful save.</p></div>
+          <div className="pcard liquid-glass"><h3>Grace Buyback</h3><p>Even if liquidated, your collateral waits in a vault so you can buy it back at a fair price and keep your equity.</p></div>
         </div>
       </section>
 
       <section id="proof" className="sect reveal">
-        <h2 className="st">Proven on Cardano preprod</h2>
+        <h2 className="st">Proven on <span className="serif">preprod.</span></h2>
         <div className="timeline">
           {PROOF.map(([what, res, tx], i) => (
-            <div key={i} className="tl" style={{ animationDelay: `${i * 0.1}s` }}>
-              <span className={`tl-dot ${tx ? "ok" : "block"}`}>{tx ? "✓" : "⛔"}</span>
+            <div key={i} className="tl" style={{ animationDelay: `${i * 0.08}s` }}>
+              <span className={`tl-dot ${tx ? "ok" : "block"}`}>{tx ? "✓" : "✕"}</span>
               <div>
                 <b>{what}</b>
                 <p>{res}{tx && <> · <a href={scan(tx)} target="_blank" rel="noreferrer">{tx.slice(0, 12)}… ↗</a></>}</p>
@@ -157,14 +293,29 @@ export function Landing({ onEnter }: { onEnter: (demo: boolean) => void }) {
         </div>
       </section>
 
-      <section className="sect reveal final">
-        <h2>The AI was fooled. The money wasn't.</h2>
-        <div className="cta center">
-          <button onClick={() => onEnter(false)}>Open the live monitor</button>
-          <button className="ghost" onClick={() => onEnter(true)}>Open the attack lab</button>
+      <section className="quote">
+        <div className="qin">
+          <div className="qmark serif">“</div>
+          <p id="words" ref={words} aria-label={QUOTE.replace(/\*/g, "")}>
+            {parts.map((p, i) => <span key={i} className={`w ${p.serif ? "serif" : ""}`} aria-hidden="true">{p.t}</span>)}
+            <span className="serif closeq" aria-hidden="true">”</span>
+          </p>
+          <div className="ctas left">
+            <button className="start" onClick={() => onEnter(false)}>Open live monitor <Arrow /></button>
+            <button className="demo" onClick={() => onEnter(true)}>Open the attack lab</button>
+          </div>
+          <div className="stats">
+            <div><b>4</b><span>On-chain guards per save</span></div>
+            <div><b>6 / 6</b><span>Demo scenes passed on preprod</span></div>
+            <div><b>0 ₳</b><span>Lost to the simulated attacks</span></div>
+          </div>
         </div>
       </section>
-      <footer className="lfoot">Agent Shield · built with Aiken, MeshJS and contracts-library on Cardano</footer>
+
+      <footer className="foot">
+        <span>Agent Shield · Aiken, MeshJS and contracts-library on Cardano</span>
+        <nav aria-label="Footer"><a href="#how">How it works</a><a href="#guards">Guards</a><a href="#proof">Proof</a><a href="https://github.com/Khalid-000-ME/rebal" target="_blank" rel="noreferrer">GitHub</a></nav>
+      </footer>
     </div>
   );
 }
