@@ -159,6 +159,8 @@ export function Landing({ onEnter }: { onEnter: (demo: boolean) => void }) {
   const hero = useRef<HTMLElement>(null);
   const copy = useRef<HTMLDivElement>(null);
   const wrap = useRef<HTMLDivElement>(null);
+  const card = useRef<HTMLDivElement>(null);
+  const stage = useRef<HTMLDivElement>(null);
   const words = useRef<HTMLParagraphElement>(null);
   const root = useRef<HTMLDivElement>(null);
   const [s, setS] = useState<State | null>(null);
@@ -177,6 +179,7 @@ export function Landing({ onEnter }: { onEnter: (demo: boolean) => void }) {
     const spans = Array.from(words.current?.querySelectorAll<HTMLSpanElement>("span.w") ?? []);
     const io = new IntersectionObserver((es) => es.forEach((e) => e.isIntersecting && e.target.classList.add("vis")), { threshold: 0.15 });
     root.current?.querySelectorAll(".reveal").forEach((el) => io.observe(el));
+    const scalers = Array.from(root.current?.querySelectorAll<HTMLElement>(".sect .st, .sect > p, .three, .rules, .flow, .timeline, .qin") ?? []);
     let raf = 0;
     const frame = () => {
       raf = 0;
@@ -188,7 +191,21 @@ export function Landing({ onEnter }: { onEnter: (demo: boolean) => void }) {
       const t = clamp(-h.top / h.height);
       copy.current!.style.transform = `translateY(${-200 * t}px)`;
       copy.current!.style.opacity = String(1 - clamp(t / 0.5));
-      w.style.transform = `translateY(${-250 * t}px)`;
+      // hero card tucks in and rounds off as it scrolls away
+      const wide = innerWidth > 640;
+      card.current!.style.marginInline = `${(wide ? 40 : 14) * t}px`;
+      card.current!.style.borderRadius = `${(wide ? 40 : 28) + 32 * t}px`;
+      // the monitor grows from 60% to full size as it rises into view
+      const st = stage.current!.getBoundingClientRect();
+      const g = clamp((innerHeight - st.top) / (innerHeight * 0.75));
+      w.style.transform = `translateY(${-250 * t}px) scale(${0.6 + 0.4 * g})`;
+      // section blocks scale in as they reach the middle of the screen
+      scalers.forEach((el) => {
+        const r = el.getBoundingClientRect();
+        const q = clamp((innerHeight - r.top) / (innerHeight / 2 + r.height / 2));
+        el.style.transform = `scale(${0.86 + 0.14 * q})`;
+        el.style.opacity = String(0.3 + 0.7 * clamp(q / 0.5));
+      });
       const r = words.current!.getBoundingClientRect();
       let pr = clamp((innerHeight - r.top) / (innerHeight * 0.3 + r.height));
       if (scrollY + innerHeight >= document.documentElement.scrollHeight - 4) pr = 1;
@@ -214,6 +231,7 @@ export function Landing({ onEnter }: { onEnter: (demo: boolean) => void }) {
   return (
     <div className="landing" ref={root}>
       <section id="hero" ref={hero}>
+        <div className="hcard" ref={card}>
         <div className="bg" aria-hidden="true">
           <div className="pin">
             <div className="vframe">
@@ -265,12 +283,13 @@ export function Landing({ onEnter }: { onEnter: (demo: boolean) => void }) {
           </div>
         </div>
 
-        <div className="stagearea in" style={{ "--y": "40px", "--d": ".8s", "--t": ".4s" } as React.CSSProperties}>
+        <div ref={stage} className="stagearea in" style={{ "--y": "40px", "--d": ".8s", "--t": ".4s" } as React.CSSProperties}>
           <div id="dashwrap" ref={wrap}>
             <div id="dashk"><Dash s={s} /></div>
           </div>
         </div>
         <div className="fade" />
+        </div>
       </section>
 
       <section className="sect reveal">
