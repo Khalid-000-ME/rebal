@@ -1,7 +1,7 @@
 {
   "name": "agent-shield-off-chain",
   "version": "0.0.0",
-  "description": "Off-chain GiftCard + contracts-library Settings bindings for agent-shield — importable as a library",
+  "description": "Off-chain Agent Shield SDK, agent and contracts-library Settings bindings for agent-shield — importable as a library",
   "type": "module",
   "main": "./dist/index.js",
   "module": "./dist/index.js",
@@ -34,6 +34,7 @@
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.19.0",
     "@contracts-library/meshjs": "0.2.0",
     "@meshsdk/core": "2.0.1",
     "dotenv": "^16.4.0"
