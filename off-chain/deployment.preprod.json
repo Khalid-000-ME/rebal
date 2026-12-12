@@ -1,0 +1,49 @@
+{
+  "network": "preprod",
+  "operatorKeyHash": "e80e636541f233adbc8f4165bc932bb569b23897c1a833a6b23adde0",
+  "oracleSeed": {
+    "txHash": "f919bf84d08cf27cdc22bb353af3dec1790af4c606d567f2a62de731eecae6f0",
+    "outputIndex": 0
+  },
+  "globalSettings": {
+    "seedUtxo": {
+      "txHash": "c44c2f7023173218a591cb9e9fa8f3f8995d7a5a9344cbc406515a17ffb155ce",
+      "outputIndex": 1
+    },
+    "authKeyHash": "e80e636541f233adbc8f4165bc932bb569b23897c1a833a6b23adde0",
+    "applyDelay": 600000
+  },
+  "maxOracleAgeMs": 3600000,
+  "buybackWindowMs": 600000,
+  "treasury": "addr_test1qr5qucm9g8er8tdu3aqkt0yn9w6knv3cjlq6svaxkgadmc9zrmhjrldqf69sujlr0fdv80ztajsaqtpn5pu3nqqaw76s6nja9r",
+  "refScripts": {
+    "vault": {
+      "txHash": "e5d0c34babebf85779acad032eefc3b81ca3a5bc1a7fb462c80b31ae6c9a7ac5",
+      "outputIndex": 0
+    },
+    "direction": {
+      "txHash": "e5d0c34babebf85779acad032eefc3b81ca3a5bc1a7fb462c80b31ae6c9a7ac5",
+      "outputIndex": 1
+    },
+    "need_bound": {
+      "txHash": "e5d0c34babebf85779acad032eefc3b81ca3a5bc1a7fb462c80b31ae6c9a7ac5",
+      "outputIndex": 2
+    },
+    "rate_limit": {
+      "txHash": "040751c5bd22e778b89dff6ed6e37aa7aa72438bf451e5ea11995a1d72571f30",
+      "outputIndex": 0
+    },
+    "session": {
+      "txHash": "040751c5bd22e778b89dff6ed6e37aa7aa72438bf451e5ea11995a1d72571f30",
+      "outputIndex": 1
+    },
+    "lending": {
+      "txHash": "040751c5bd22e778b89dff6ed6e37aa7aa72438bf451e5ea11995a1d72571f30",
+      "outputIndex": 2
+    },
+    "escrow": {
+      "txHash": "040751c5bd22e778b89dff6ed6e37aa7aa72438bf451e5ea11995a1d72571f30",
+      "outputIndex": 3
+    }
+  }
+}

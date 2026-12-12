@@ -1,0 +1,12 @@
+{
+  "policy": {
+    "seedUtxo": {
+      "txHash": "80cd472499d29b31dd3010045461342eae1d88cbcccdabdd6c20dc1afdb8c202",
+      "outputIndex": 2
+    },
+    "ownerKeyHash": "65a6aefef5686b18bc1f3dda8fb1f8d744b6345897136864035a91e5",
+    "applyDelay": 120000
+  },
+  "ownerAddr": "addr_test1qpj6dth7745xkx9uru7a4ra3lrt5fd35tzt3x6ryqddfre2zjp7aavxg0dtmwcw8csn8s4nsrp0mnrj9t4s3uqkp2yqsp62hap",
+  "loanId": "6c6f616e2d31"
+}
