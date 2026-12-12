@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useState } from "react";
 import { ada, api, hf, type LogEntry, type State } from "./api";
-import { Landing } from "./Landing";
+import { Landing, Logo } from "./Landing";
 
 const demoMode = new URLSearchParams(location.search).has("demo");
 
@@ -65,10 +65,10 @@ export function App() {
     <div className="app">
       <header>
         <div className="brand">
-          <a className="home" href={location.pathname}><span className="logo pulse">◆</span> Agent Shield</a>
+          <a className="home" href={location.pathname}><Logo /> Agent Shield</a>
           <span className="tag"><span className="live" /> {state?.network ?? "…"}</span>
         </div>
-        <p className="sub">An AI that can only save your money, never move it away.</p>
+        <p className="sub">An AI that can only save your money, <span className="serif">never move it away.</span></p>
         <nav>
           {tabs.map(([t, label]) => (
             <button key={t} className={tab === t ? "on" : ""} onClick={() => setTab(t)}>
@@ -112,7 +112,7 @@ function Monitor({ s }: { s: State }) {
   const h = Number(s.healthBps);
   const keeperIn = s.keeper.eligibleAt ? Math.max(0, Math.round((s.keeper.eligibleAt - s.now) / 1000)) : null;
   return (
-    <main className="grid fade">
+    <main className="grid fade-in">
       <section className="card wide">
         <h2>Loan health</h2>
         <div className={`big ${h < s.policy.triggerHealthBps ? "bad" : "good"}`}>{hf(h)}</div>
@@ -159,7 +159,7 @@ function Setup({ s }: { s: State | null }) {
   const [target, setTarget] = useState(1.5);
   const [daily, setDaily] = useState(800);
   return (
-    <main className="grid fade">
+    <main className="grid fade-in">
       <section className="card wide">
         <h2>Set up a shield</h2>
         <p>Your reserve sits in a vault that can only pay into <b>your own</b> approved positions or back to you. Four on-chain rules check every agent action.</p>
@@ -223,7 +223,7 @@ function Policy({ s }: { s: State }) {
     ["Save fee", `${p.saveFeeBps / 100}%`],
   ];
   return (
-    <main className="grid fade">
+    <main className="grid fade-in">
       <section className="card">
         <h2>Current policy</h2>
         <div className="kv">{rows.map(([k, v]) => [<span key={k}>{k}</span>, <b key={`${k}v`}>{v}</b>])}</div>
@@ -263,7 +263,7 @@ function AttackLab({ s, log }: { s: State; log: LogEntry[] }) {
   };
   const lastSave = log.find((e) => e.outcome === "submitted" && e.actor !== "attack");
   return (
-    <main className="grid fade">
+    <main className="grid fade-in">
       <section className="card wide">
         <h2>Attack lab</h2>
         <p>The agent's own safety clamp is <b>off</b> here, as if it had been prompt-injected or its key stolen. Only the chain stands in the way.</p>
@@ -320,7 +320,7 @@ function BuybackCard({ s }: { s: State }) {
 
 function Closed({ s }: { s: State }) {
   return (
-    <main className="grid fade">
+    <main className="grid fade-in">
       <section className="card">
         <h2>No active shield</h2>
         <p className="note">{s.closed}</p>
