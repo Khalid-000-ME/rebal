@@ -209,6 +209,8 @@ function printDeployment(c: ShieldClient) {
     rule_need_bound: { hash: s.ruleHashes[1] },
     rule_rate_limit: { hash: s.ruleHashes[2] },
     rule_session: { hash: s.ruleHashes[3] },
+    save_escrow: { hash: s.escrowHash, address: c.addresses.escrow },
+    buyback_vault: { hash: s.buybackHash, address: c.addresses.buyback },
     mock_lending: { hash: s.lendingHash, address: c.addresses.lending },
     mock_oracle: { hash: hashOfScript(s.oracle), address: c.addresses.oracle },
     oracle_nft_policy: { hash: s.oraclePolicy },
