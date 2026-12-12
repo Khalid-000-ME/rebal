@@ -1,135 +1,79 @@
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+// Node-only helpers: env, provider, role wallets, deployment persistence.
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { resolve } from "node:path";
 
 import { config as loadDotenv } from "dotenv";
 import {
   BlockfrostProvider,
+  KoiosProvider,
   customNetwork,
+  OfflineEvaluator,
   MeshWallet,
   type NetworkInput,
   YaciProvider,
 } from "@meshsdk/core";
 
-import { GiftCardContract } from "./contract.js";
-import { chainTime, ProtocolSettings, type SettingsDeployment } from "./settings.js";
+import { chainTime, ShieldClient, type ShieldUser } from "./shield/sdk.js";
+import { Emulator } from "./emulator.js";
+import type { Deployment } from "./shield/scripts.js";
 
-// Node-only helpers: reading configuration from the environment, persisting the
-// Settings deployment, and wiring up a provider + wallet. Importing this in a
-// browser bundle would pull in `node:fs` (via dotenv); frontends import the
-// package root ("." → ./contract + ./settings), which already carries the
-// bundled blueprint, and build their own BrowserWallet.
+export type ChainProvider = BlockfrostProvider | KoiosProvider | YaciProvider | Emulator;
+export type Role = "operator" | "owner" | "agent" | "keeper" | "attacker";
+export const ROLES: Role[] = ["operator", "owner", "agent", "keeper", "attacker"];
 
-const NETWORK_IDS = { preview: 0, preprod: 0, mainnet: 1 } as const;
-export type Network = keyof typeof NETWORK_IDS;
+const ROOT = resolve(import.meta.dirname, "..");
+export const KEYS_DIR = process.env.SHIELD_KEYS_DIR ?? resolve(ROOT, "keys");
+export const STATE_DIR = process.env.SHIELD_STATE_DIR ?? ROOT;
 
-// Demeter's Blockfrost-compatible API, authenticated by the key in the hostname.
-const demeterUrl = (network: Network, apiKey: string) =>
-  `https://${apiKey}.cardano-${network}.blockfrost-m1.demeter.run/api/v0`;
-
-// How this project reaches the chain. The choice is driven entirely by the
-// shared ../.env, which is the cardano-init interface contract's connection
-// seam — this code never names the tool that wrote it:
-//
-//   • INDEXER_URL set → a local devnet is up (e.g. Yaci DevKit). Use a
-//     YaciProvider against its Blockfrost-compatible API; no API key is
-//     needed, and the devnet's faucet (YACI_ADMIN_URL) can fund wallets.
-//   • INDEXER_URL absent → Demeter's Blockfrost-compatible API, which needs
-//     DEMETER_API_KEY.
-export type ChainProvider = BlockfrostProvider | YaciProvider;
-
-export type ProviderConfig =
-  | { kind: "yaci"; url: string; adminUrl?: string }
-  | { kind: "blockfrost"; url: string };
-
-export type GiftCardEnv = {
-  network: Network;
-  networkId: 0 | 1;
-  provider: ProviderConfig;
-  mnemonic: string[];
+export type Env = {
+  network: "preprod" | "preview" | "devnet" | "emulator";
+  emulator?: Emulator;
+  networkId: 0;
+  provider: ChainProvider;
+  isDevnet: boolean;
 };
 
-export type EnvResult =
-  | { ok: true; env: GiftCardEnv }
-  | { ok: false; missing: string[] };
-
 /**
- * Load configuration from the environment. Reads the given dotenv files (the
- * shared `../.env` for CARDANO_NETWORK + the infrastructure connection details,
- * and the gitignored `.env.local` for secrets) without overriding anything
- * already set in `process.env`.
- *
- * Connecting to a local devnet (INDEXER_URL set): requires MNEMONIC.
- * Connecting to Demeter (INDEXER_URL absent): requires DEMETER_API_KEY and
- * MNEMONIC. CARDANO_NETWORK is optional (preview | preprod | mainnet;
- * default preview).
+ * INDEXER_URL set (a local Yaci devnet) → YaciProvider.
+ * Otherwise BLOCKFROST_PROJECT_ID (preprod/preview) → Blockfrost.
  */
-export function loadEnv(
-  envFiles = ["../.env", ".env.local", ".env"],
-): EnvResult {
-  for (const path of envFiles) {
-    if (existsSync(path)) loadDotenv({ path, override: false });
+export function loadEnv(): Env {
+  if (process.env.SHIELD_EMULATOR === "1") {
+    const emulator = sharedEmulator ?? (sharedEmulator = new Emulator());
+    return { network: "emulator", networkId: 0, provider: emulator, isDevnet: true, emulator };
   }
-
-  const network = (process.env.CARDANO_NETWORK ?? "preview") as Network;
-  const mnemonicRaw = process.env.MNEMONIC ?? "";
-  const indexerUrl = (process.env.INDEXER_URL ?? "").trim();
-
-  const missing: string[] = [];
-  if (!(network in NETWORK_IDS))
-    missing.push("CARDANO_NETWORK (one of preview|preprod|mainnet)");
-
-  // The connection seam: a local devnet (INDEXER_URL) wins over Demeter.
-  let provider: ProviderConfig;
-  if (indexerUrl) {
-    const adminUrl = (process.env.YACI_ADMIN_URL ?? "").trim();
-    provider = { kind: "yaci", url: indexerUrl, adminUrl: adminUrl || undefined };
-  } else {
-    const apiKey = (process.env.DEMETER_API_KEY ?? "").trim();
-    if (!apiKey) missing.push("DEMETER_API_KEY (or start a local devnet: INDEXER_URL)");
-    provider = {
-      kind: "blockfrost",
-      url: demeterUrl(network in NETWORK_IDS ? network : "preview", apiKey),
+  // Most specific first (override: false keeps the first value): local overrides beat the shared seam.
+  for (const p of [resolve(ROOT, ".env.local"), resolve(ROOT, "../.env.local"), resolve(ROOT, "../.env")]) {
+    if (existsSync(p)) loadDotenv({ path: p, override: false });
+  }
+  const indexer = (process.env.INDEXER_URL ?? "").trim();
+  if (indexer && process.env.SHIELD_NETWORK !== "preprod") {
+    const admin = (process.env.YACI_ADMIN_URL ?? "").trim();
+    return {
+      network: "devnet",
+      networkId: 0,
+      provider: admin ? new YaciProvider(indexer, admin) : new YaciProvider(indexer),
+      isDevnet: true,
     };
   }
-
-  // A signing wallet is needed in both modes.
-  if (!mnemonicRaw.trim()) missing.push("MNEMONIC");
-  if (missing.length > 0) return { ok: false, missing };
-
-  return {
-    ok: true,
-    env: {
-      network,
-      networkId: NETWORK_IDS[network],
-      provider,
-      mnemonic: mnemonicRaw.trim().split(/\s+/),
-    },
-  };
+  const network = (process.env.CARDANO_NETWORK ?? "preprod") as "preprod" | "preview";
+  const id = (process.env.BLOCKFROST_PROJECT_ID ?? "").trim();
+  if (id) return { network, networkId: 0, provider: new BlockfrostProvider(id), isDevnet: false };
+  // No Blockfrost key: Koios public API (keyless, rate-limited; KOIOS_TOKEN raises the limit).
+  const token = (process.env.KOIOS_TOKEN ?? "").trim();
+  const koios: any = new (KoiosProvider as any)(`https://${network}.koios.rest/api/v1`, token);
+  if (!token) delete koios._axiosInstance.defaults.headers.Authorization;
+  koios._axiosInstance.defaults.headers.common["Content-Type"] = "application/json";
+  retryTransient(koios._axiosInstance);
+  return { network, networkId: 0, provider: koios as KoiosProvider, isDevnet: false };
 }
 
-/** Construct the chain provider described by the resolved environment. */
-export function createProvider(config: ProviderConfig): ChainProvider {
-  if (config.kind === "yaci") {
-    // Two-arg form wires up the faucet/topup admin API when available.
-    return config.adminUrl
-      ? new YaciProvider(config.url, config.adminUrl)
-      : new YaciProvider(config.url);
-  }
-  // A URL (not a project id) selects Mesh's custom-endpoint mode.
-  return new BlockfrostProvider(config.url);
-}
-
-/**
- * The network to build for. A public network is known by name. A local
- * devnet is described as a `customNetwork` with its own slot clock (it
- * restarts with a new genesis): its slot length and epoch length from the
- * indexer's `/genesis` when it serves one (else 1 s slots), and its start from
- * the latest block's time and slot.
- */
 export async function resolveNetwork(
-  env: GiftCardEnv,
+  env: Env,
   provider: ChainProvider,
 ): Promise<NetworkInput> {
-  if (env.provider.kind !== "yaci") return env.network;
+  if (env.emulator) return env.emulator.chainNetwork;
+  if (!env.isDevnet) return env.network as NetworkInput;
 
   let slotLengthMs = 1000;
   let epochLength = 432000;
@@ -142,7 +86,13 @@ export async function resolveNetwork(
   } catch {
     // No genesis endpoint (Yaci Store): keep the devnet default of 1 s slots.
   }
-  const block = await provider.get("blocks/latest");
+  // A fresh Yano devnet first replays past slots faster than real time: wait until its tip
+  // has caught up with the wall clock, or the slot↔time mapping derived below drifts.
+  let block = await provider.get("blocks/latest");
+  for (let i = 0; i < 90 && Math.abs(Number(block?.time) * 1000 - Date.now()) > 5_000; i++) {
+    await wait(2000);
+    block = await provider.get("blocks/latest");
+  }
   const slot = Number(block?.slot);
   const time = Number(block?.time);
   if (!Number.isFinite(slot) || !Number.isFinite(time)) {
@@ -157,143 +107,141 @@ export async function resolveNetwork(
   });
 }
 
-/**
- * Where the Settings deployment is persisted. It names public chain data (a
- * seed UTxO and a key hash), so committing it is safe; it is per network, and
- * a reset devnet needs a fresh `just settings-init`.
- */
-export const DEPLOYMENT_FILE = "settings.json";
+let sharedEmulator: Emulator | undefined;
 
-export function loadDeployment(path = DEPLOYMENT_FILE): SettingsDeployment | null {
-  if (!existsSync(path)) return null;
-  return JSON.parse(readFileSync(path, "utf-8")) as SettingsDeployment;
+// ------------------------------------------------------------- wallets ------
+
+export function walletFile(role: Role, env: Env) {
+  return resolve(KEYS_DIR, `${env.network}.${role}.json`);
 }
 
-export function saveDeployment(
-  deployment: SettingsDeployment,
-  path = DEPLOYMENT_FILE,
-): void {
-  writeFileSync(path, `${JSON.stringify(deployment, null, 2)}\n`);
-}
-
-/**
- * Wire up a provider (Yaci devnet or Demeter, per the environment) and a
- * mnemonic-backed MeshWallet. The wallet is initialized and ready to use.
- */
-export async function createWalletFromEnv(env: GiftCardEnv): Promise<{
-  wallet: MeshWallet;
-  provider: ChainProvider;
-}> {
-  // The wallet and the contracts share this one provider object on purpose:
-  // MeshWallet reads its UTxOs through the provider's shared cache (kept for
-  // 10 s), and a submit clears that cache, so the next build sees the UTxOs
-  // the last one spent as gone.
-  const provider = createProvider(env.provider);
+/** Load (or create) a role's throwaway wallet. Keys live in off-chain/keys (gitignored). */
+export async function roleWallet(role: Role, env: Env): Promise<{ wallet: MeshWallet; address: string; keyHash: string }> {
+  mkdirSync(KEYS_DIR, { recursive: true });
+  const file = walletFile(role, env);
+  let words: string[];
+  if (existsSync(file)) words = JSON.parse(readFileSync(file, "utf-8")).mnemonic;
+  else {
+    words = MeshWallet.brew() as string[];
+    writeFileSync(file, JSON.stringify({ role, mnemonic: words }, null, 2), { mode: 0o600 });
+  }
   const wallet = new MeshWallet({
     networkId: env.networkId,
-    fetcher: provider,
-    submitter: provider,
-    key: { type: "mnemonic", words: env.mnemonic },
+    fetcher: env.provider,
+    submitter: env.provider,
+    key: { type: "mnemonic", words },
   });
   await wallet.init();
-  return { wallet, provider };
+  const address = await wallet.getChangeAddress();
+  const { deserializeAddress } = await import("@meshsdk/core");
+  return { wallet, address, keyHash: deserializeAddress(address).pubKeyHash };
 }
 
-/**
- * Wire up the provider, the wallet, the Settings instance in `deployment`, and
- * a GiftCardContract gated by it. Backend convenience; a frontend constructs
- * ProtocolSettings / GiftCardContract directly with its own wallet.
- */
-export async function createGiftCardContractFromEnv(options: {
-  env: GiftCardEnv;
-  deployment: SettingsDeployment;
-}): Promise<{
-  contract: GiftCardContract;
-  settings: ProtocolSettings;
-  wallet: MeshWallet;
-  provider: ChainProvider;
-}> {
-  const { env, deployment } = options;
-  const { wallet, provider } = await createWalletFromEnv(env);
-  const network = await resolveNetwork(env, provider);
+// ---------------------------------------------------------- persistence -----
 
-  const settings = new ProtocolSettings({ provider, wallet, network, deployment });
-  const contract = new GiftCardContract({
-    provider,
-    network,
-    wallet,
-    settings: settings.ref,
-  });
+export const deploymentFile = (env: Env) => resolve(STATE_DIR, `deployment.${env.network}.json`);
+export const userFile = (env: Env) => resolve(STATE_DIR, `shield-user.${env.network}.json`);
 
-  return { contract, settings, wallet, provider };
+export function loadJson<T>(path: string): T | null {
+  return existsSync(path) ? (JSON.parse(readFileSync(path, "utf-8")) as T) : null;
 }
+export function saveJson(path: string, v: unknown) {
+  writeFileSync(path, `${JSON.stringify(v, (_k, x) => (typeof x === "bigint" ? x.toString() : x), 2)}\n`);
+}
+
+export async function client(env: Env): Promise<ShieldClient> {
+  const d = loadJson<Deployment>(deploymentFile(env));
+  if (!d) throw new Error(`No deployment for ${env.network}: run \`just deploy\` first.`);
+  return new ShieldClient(env.provider, await resolveNetwork(env, env.provider), d, env.networkId, env.emulator?.evaluator ?? publicEvaluator(env));
+}
+
+export function loadUser(env: Env): ShieldUser & { loanId: string } {
+  const u = loadJson<ShieldUser & { loanId: string }>(userFile(env));
+  if (!u) throw new Error("No shield yet: run `just shield-create`.");
+  return u;
+}
+
+// -------------------------------------------------------------- waiting -----
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+export { wait };
+
+export type SpentRef = { txHash: string; outputIndex: number; address: string };
 
 /**
- * Wait until a submitted tx is on chain (its outputs are queryable). Indexers
- * return 404 for a not-yet-included tx, so errors are retried. With `address`,
- * also wait until that address lists the tx's outputs: a public indexer can
- * serve a tx before its address index catches up, and the next command would
- * see a stale wallet.
+ * Wait until the tx is on chain. With `spent` (one of its inputs), also accept that input
+ * being consumed: Yaci's Yano-only devnet can index a script tx under a different hash than
+ * the one it accepted, while the tx itself lands.
  */
-export async function waitForTx(
-  provider: ChainProvider,
-  txHash: string,
-  address?: string,
-  timeoutMs = 180_000,
-): Promise<void> {
+export async function waitForTx(provider: ChainProvider, txHash: string, timeoutMs = 180_000, spent?: SpentRef) {
+  if (provider instanceof Emulator) return;
+  if (provider instanceof KoiosProvider) timeoutMs = Math.max(timeoutMs, 600_000); // public chain: blocks can be slow
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
     try {
-      if (
-        (await provider.fetchUTxOs(txHash)).length > 0 &&
-        (address === undefined ||
-          (await provider.fetchAddressUTxOs(address)).some((u) => u.input.txHash === txHash))
-      )
-        return;
+      if (provider instanceof KoiosProvider) {
+        // Mesh's Koios fetchUTxOs answers [] on any error: ask the tx status directly.
+        // (tx_status can lag behind tx_info: a block hash is enough.)
+        const { data } = await (provider as any)._axiosInstance.post("tx_info", { _tx_hashes: [txHash] });
+        if (data?.[0]?.block_hash) {
+          // Koios' address UTxO index trails tx_info: let it catch up before the next build.
+          await wait(20_000);
+          return;
+        }
+      } else if ((await provider.fetchUTxOs(txHash).catch(() => [])).length > 0) return;
+      if (spent && provider instanceof YaciProvider) {
+        const left = await provider.fetchAddressUTxOs(spent.address);
+        const still = left.some((u) => u.input.txHash === spent.txHash && u.input.outputIndex === spent.outputIndex);
+        if (process.env.SHIELD_DEBUG) console.log(`(input ${spent.txHash.slice(0, 10)}#${spent.outputIndex} at ${spent.address.slice(0, 20)}… still unspent: ${still})`);
+        if (!still) return;
+      }
     } catch {
-      // not indexed yet
+      /* not yet */
     }
-    await wait(2000);
+    await wait(1500);
   }
-  throw new Error(`tx ${txHash} was not confirmed in time`);
+  throw new Error(`tx ${txHash} not confirmed in time`);
+}
+
+export async function waitUntilChain(provider: ChainProvider, time: number) {
+  if (provider instanceof Emulator) return provider.advanceTo(time);
+  while ((await chainTime(provider)) < time) await wait(1500);
+}
+
+export async function topup(env: Env, address: string, ada: number) {
+  if (env.emulator) return env.emulator.fund(address, BigInt(ada) * 1_000_000n);
+  if (env.provider instanceof YaciProvider) await env.provider.addressTopup(address, String(ada));
+}
+
+/** Sign with the built tx's payer and submit; returns the hash once confirmed. */
+export async function submit(env: Env, built: { sign: () => Promise<unknown>; submit: () => Promise<unknown> } | any): Promise<string> {
+  await built.sign();
+  const res = await built.submit();
+  const hash = typeof res === "string" ? res : (res?.txHash ?? res?.hash ?? String(res));
+  await waitForTx(env.provider, hash, undefined, built.inputs?.[0]);
+  return hash;
+}
+
+/** Public networks: evaluate scripts locally (same evaluator as the tests) instead of a remote Ogmios call. */
+function publicEvaluator(env: Env) {
+  if (env.isDevnet || !(env.network === "preprod" || env.network === "preview")) return undefined;
+  return new OfflineEvaluator(env.provider as any, env.network);
 }
 
 /**
- * Wait until the chain (its latest block) reaches `time` (POSIX ms), so a
- * validity range starting there is accepted.
+ * Koios' public tier rate-limits bursts, and Mesh's Koios provider turns a failed
+ * request into an empty UTxO list. Retry rate-limited / 5xx / network failures with backoff.
  */
-export async function waitUntil(
-  provider: ChainProvider,
-  time: number,
-  timeoutMs = 600_000,
-): Promise<void> {
-  const ms = time - Date.now();
-  if (ms > 0) await wait(ms);
-  const deadline = Date.now() + timeoutMs;
-  while ((await chainTime(provider)) < time) {
-    if (Date.now() > deadline) throw new Error("the chain did not advance in time");
-    await wait(2000);
-  }
-}
-
-/**
- * On a local Yaci devnet, fund an address from the built-in faucet so a fresh
- * wallet has something to spend. No-op on Demeter (use a pre-funded wallet
- * there). Requires YACI_ADMIN_URL to have been published to ../.env by the
- * devnet's `just dev`.
- *
- * `ada` is the amount in **ADA** (Yaci's topup unit), not lovelace.
- */
-export async function topupOnDevnet(
-  provider: ChainProvider,
-  address: string,
-  ada: string,
-): Promise<boolean> {
-  if (provider instanceof YaciProvider) {
-    await provider.addressTopup(address, ada);
-    return true;
-  }
-  return false;
+function retryTransient(ax: any) {
+  // Mesh's error formatter checks `instanceof XMLHttpRequest`, which Node lacks.
+  (globalThis as any).XMLHttpRequest ??= class {};
+  ax.interceptors.response.use(undefined, async (err: any) => {
+    const cfg = err?.config;
+    const status = err?.response?.status;
+    const transient = !err?.response || status === 429 || status >= 500;
+    if (!cfg || !transient || (cfg.__tries ?? 0) >= 6) throw err;
+    cfg.__tries = (cfg.__tries ?? 0) + 1;
+    await new Promise((r) => setTimeout(r, 750 * 2 ** (cfg.__tries - 1)));
+    return ax.request(cfg);
+  });
 }
