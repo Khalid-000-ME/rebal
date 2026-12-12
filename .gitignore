@@ -23,3 +23,20 @@ off-chain/.env
 # OS
 .DS_Store
 Thumbs.db
+
+# Agent Shield: local secrets and state
+.env.local
+**/.env.local
+off-chain/keys/
+off-chain/logs/
+off-chain/shield-user.devnet.json
+off-chain/deployment.devnet.json
+frontend/.env
+devnet/logs/
+
+off-chain/deployment.*.partial.json
+/logs/
+yaci-cli.history
+devnet/.yaci-devnet.log
+on-chain/plutus.json
+blueprint/plutus.json
