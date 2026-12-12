@@ -19,11 +19,12 @@ const QUOTE =
 const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+/** Rebal mark: two half-discs knocked off-centre, then held in balance. */
 export const Logo = ({ size = 28 }: { size?: number }) => (
   <svg width={size} height={size} viewBox="0 0 28 28" aria-hidden="true">
     <rect width="28" height="28" rx="8" fill="#fff" />
-    <path d="M14 6.5 20.5 9v5c0 4-2.8 6.6-6.5 7.8C10.3 20.6 7.5 18 7.5 14V9z" fill="none" stroke="#000" strokeWidth="2.1" strokeLinejoin="round" />
-    <path d="m11 14 2.2 2.2 4-4.4" fill="none" stroke="#000" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" />
+    <path d="M5.5 13.2a6.5 6.5 0 0 1 13 0z" fill="#000" />
+    <path d="M9.5 14.8a6.5 6.5 0 0 0 13 0z" fill="#000" />
   </svg>
 );
 
@@ -42,6 +43,43 @@ const I = ({ d }: { d: string }) => (
     <path d={d} fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
   </svg>
 );
+
+const SNIPPETS = {
+  CLI: `git clone https://github.com/Khalid-000-ME/rebal && cd rebal
+just build && just test      # validators, SDK, devnet smoke test
+just deploy && just demo     # attacks, agent save, keeper, buyback`,
+  SDK: `import { ShieldClient } from "./off-chain/src/shield/sdk";
+
+const rebal = new ShieldClient(provider, "preprod", deployment);
+const vault = await rebal.vaultUtxo(user);          // reserve + policy
+const tx = await rebal.ownerWithdraw(owner, user);  // always yours`,
+};
+
+function Quickstart() {
+  const [tab, setTab] = useState<keyof typeof SNIPPETS>("CLI");
+  const [copied, setCopied] = useState(false);
+  const copy = async () => {
+    await navigator.clipboard.writeText(SNIPPETS[tab].replace(/ +#.*$/gm, ""));
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1600);
+  };
+  return (
+    <div className="qs liquid-glass in" style={{ "--t": ".34s" } as React.CSSProperties}>
+      <div className="qs-top">
+        <div className="qs-tabs" role="tablist">
+          {(Object.keys(SNIPPETS) as (keyof typeof SNIPPETS)[]).map((k) => (
+            <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{k}</button>
+          ))}
+        </div>
+        <button className="qs-copy" onClick={copy} aria-label="Copy to clipboard">{copied ? "Copied ✓" : "Copy"}</button>
+      </div>
+      <pre><code>{SNIPPETS[tab].split("\n").map((l, i) => {
+        const [cmd, note] = l.split(/(?= +(?:#|\/\/) )/);
+        return <span key={i} className="ln">{l.startsWith("import") || l.startsWith("const") || !l ? "" : <i>$ </i>}{cmd}{note && <em>{note}</em>}{"\n"}</span>;
+      })}</code></pre>
+    </div>
+  );
+}
 
 /** The floating product mock. Uses live preprod numbers when the API is up. */
 function Dash({ s }: { s: State | null }) {
@@ -62,9 +100,9 @@ function Dash({ s }: { s: State | null }) {
     ["Session", 88, "key valid"],
   ];
   return (
-    <div className="dash" role="img" aria-label="Agent Shield monitor: loan health, reserve, price, escrow, health chart and the four on-chain guards">
+    <div className="dash" role="img" aria-label="Rebal monitor: loan health, reserve, price, escrow, health chart and the four on-chain guards">
       <aside className="dside">
-        <div className="dlogo"><Logo size={20} /> Agent Shield</div>
+        <div className="dlogo"><Logo size={20} /> Rebal</div>
         {[
           ["Monitor", "M2 13V8m4 5V4m4 9V7m4 6V2", true],
           ["Activity", "M2 8h3l2-5 2 10 2-5h3", false],
@@ -178,13 +216,19 @@ export function Landing({ onEnter }: { onEnter: (demo: boolean) => void }) {
       <section id="hero" ref={hero}>
         <div className="bg" aria-hidden="true">
           <div className="pin">
-            <div className="vframe"><div className="fallback" /></div>
+            <div className="vframe">
+              <div className="fallback" />
+              <video autoPlay muted loop playsInline preload="auto" poster="/assets/ribbons-poster.jpg">
+                <source src="/assets/ribbons-loop-1080p.mp4" type="video/mp4" />
+                <source src="/assets/ribbons-loop-1080p.webm" type="video/webm" />
+              </video>
+            </div>
           </div>
         </div>
 
         <nav className="lnav">
           <div className="lleft">
-            <a className="lbrand" href="#hero"><Logo /> Agent Shield</a>
+            <a className="lbrand" href="#hero"><Logo /> Rebal</a>
             <div className="links">
               <a href="#hero" aria-current="page">Home</a>
               <a href="#how">How it works</a>
@@ -200,13 +244,13 @@ export function Landing({ onEnter }: { onEnter: (demo: boolean) => void }) {
 
         <div id="copy" ref={copy}>
           <a className="tag liquid-glass in" style={{ "--y": "10px", "--d": ".5s" } as React.CSSProperties} href="#proof">
-            <span className="new">Live</span><span>Running on Cardano preprod</span><Chev />
+            <span className="new">Tooling</span><span>Guardrails for AI agents on Cardano</span><Chev />
           </a>
           <h1 className="in" style={{ "--t": ".1s" } as React.CSSProperties}>
             Your AI agent.<br />Your money <span className="serif">stays yours.</span>
           </h1>
           <p className="subtitle in" style={{ "--t": ".2s" } as React.CSSProperties}>
-            Agent Shield lets an AI top up your loan before it gets liquidated,<br /> while Cardano smart contracts make sure it can never send your money anywhere else.
+            Rebal lets an AI top up your loan before it gets liquidated,<br /> while Cardano smart contracts make sure it can never send your money anywhere else.
           </p>
           <div className="ctas in" style={{ "--t": ".3s" } as React.CSSProperties}>
             <button className="start" onClick={() => onEnter(false)}>Open live monitor <Arrow /></button>
@@ -215,8 +259,9 @@ export function Landing({ onEnter }: { onEnter: (demo: boolean) => void }) {
               Try to hack it
             </button>
           </div>
+          <Quickstart />
           <div className="meta in" style={{ "--t": ".36s" } as React.CSSProperties}>
-            <span><i>✓</i> 4 on-chain guards</span><span><i>✓</i> 6 scenes proven on preprod</span>
+            <span><i>✓</i> Aiken validators + TypeScript SDK</span><span><i>✓</i> Proven on preprod</span>
           </div>
         </div>
 
@@ -313,7 +358,7 @@ export function Landing({ onEnter }: { onEnter: (demo: boolean) => void }) {
       </section>
 
       <footer className="foot">
-        <span>Agent Shield · Aiken, MeshJS and contracts-library on Cardano</span>
+        <span>Rebal · Aiken, MeshJS and contracts-library on Cardano</span>
         <nav aria-label="Footer"><a href="#how">How it works</a><a href="#guards">Guards</a><a href="#proof">Proof</a><a href="https://github.com/Khalid-000-ME/rebal" target="_blank" rel="noreferrer">GitHub</a></nav>
       </footer>
     </div>
