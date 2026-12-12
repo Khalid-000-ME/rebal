@@ -23,7 +23,11 @@ a { color:inherit; }
 .in { animation:up var(--d,.6s) cubic-bezier(.22,1,.36,1) var(--t,0s) both; }
 
 /* ---------- landing: hero ---------- */
-#hero { position:relative; min-height:100vh; overflow:clip; isolation:isolate; }
+#hero { position:relative; padding:12px; }
+.hcard { position:relative; min-height:calc(100svh - 24px); overflow:clip; isolation:isolate; border-radius:40px; background:#000; box-shadow:0 0 0 1px rgba(255,255,255,.07); will-change:margin,border-radius; }
+@media (min-width:640px) { #hero { padding:24px; } .hcard { min-height:calc(100svh - 48px); } }
+.three, .rules, .flow, .timeline, .qin, .sect .st, .sect > p { will-change:transform,opacity; transform-origin:50% 50%; }
+#dashwrap { transform-origin:50% 0; }
 .bg { position:absolute; inset:0; z-index:0; pointer-events:none; }
 .pin { position:sticky; top:0; height:100vh; height:100svh; overflow:hidden; }
 .vframe { position:absolute; left:0; right:0; top:46%; aspect-ratio:16/9; }
