@@ -1,4 +1,4 @@
-//// Agent Shield rule script (withdraw-0): see `shield/save.check_need`.
+//// Rebal rule script (withdraw-0): see `shield/save.check_need`.
 //// Invoked by every `Save` of the shield vault; validates the whole tx.
 
 use aiken/crypto.{ScriptHash}

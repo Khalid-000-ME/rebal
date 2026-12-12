@@ -50,7 +50,7 @@ clean:
     rm -f blueprint/plutus.json
     @echo '{{BOLD + GREEN}}✓ Clean complete{{NORMAL}}'
 
-# --- Agent Shield (see README) ---
+# --- Rebal (see README) ---
 fund:
     @just -f off-chain/Justfile fund
 deploy:

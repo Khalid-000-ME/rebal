@@ -1,6 +1,6 @@
-# Agent Shield: protocol specification
+# Rebal: protocol specification
 
-Agent Shield lets an AI agent defend a user's DeFi position around the clock
+Rebal lets an AI agent defend a user's DeFi position around the clock
 (by topping up collateral) while the chain guarantees that the agent can move
 the user's reserve **only into the user's own approved positions or back to the
 user**, at most by the amount the position needs, at a bounded rate, and only

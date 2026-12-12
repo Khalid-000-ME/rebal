@@ -65,7 +65,7 @@ export function App() {
     <div className="app">
       <header>
         <div className="brand">
-          <a className="home" href={location.pathname}><Logo /> Agent Shield</a>
+          <a className="home" href={location.pathname}><Logo /> Rebal</a>
           <span className="tag"><span className="live" /> {state?.network ?? "…"}</span>
         </div>
         <p className="sub">An AI that can only save your money, <span className="serif">never move it away.</span></p>
@@ -77,7 +77,7 @@ export function App() {
           ))}
         </nav>
       </header>
-      {err && <div className="banner">Can't reach the Agent Shield API: {err}. Run <code>just serve</code>.</div>}
+      {err && <div className="banner">Can't reach the Rebal API: {err}. Run <code>just serve</code>.</div>}
       {state && tab === "monitor" && (state.closed ? <Closed s={state} /> : <Monitor s={state} />)}
       {tab === "setup" && <Setup s={state} />}
       {tab === "log" && <Log entries={log} />}

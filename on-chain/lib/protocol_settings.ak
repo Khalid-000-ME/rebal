@@ -1,4 +1,4 @@
-//// Reads the two contracts-library Settings instances Agent Shield uses:
+//// Reads the two contracts-library Settings instances Rebal uses:
 //// the protocol-wide `ShieldGlobal` and each user's `ShieldPolicySettings`.
 //// Both are deployed with the library's `settings_typed` validator (shipped
 //// precompiled in @contracts-library/meshjs), so changes follow

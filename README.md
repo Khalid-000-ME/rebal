@@ -1,8 +1,8 @@
-# Agent Shield
+# Rebal
 
 **An AI that can only save your money, never move it away.**
 
-Agent Shield lets an AI agent defend your DeFi position 24/7 (top up collateral when the price drops) while the blockchain guarantees that the agent can move your reserve **only into your own positions or back to you**, never anywhere else. That holds however the agent is prompted, hacked or wrong.
+Rebal lets an AI agent defend your DeFi position 24/7 (top up collateral when the price drops) while the blockchain guarantees that the agent can move your reserve **only into your own positions or back to you**, never anywhere else. That holds however the agent is prompted, hacked or wrong.
 
 Built for the Cardano DevX Hackathon (alwaystrue × Input Output), DeFi track. Scaffolded with `cardano-init --contracts-library -d yaci`.
 
@@ -10,7 +10,7 @@ Built for the Cardano DevX Hackathon (alwaystrue × Input Output), DeFi track. S
 
 - AI agents holding keys get drained: prompt injection has cost agents six figures.
 - Liquidations are where borrowers lose the most, and Cardano lending has no automatic margin protection.
-- Today's agent wallets cap *how much* an agent can spend. A capped drain is still a drain. Agent Shield locks *where* the money can go, and *how much the position actually needs*.
+- Today's agent wallets cap *how much* an agent can spend. A capped drain is still a drain. Rebal locks *where* the money can go, and *how much the position actually needs*.
 
 ## How it works
 

@@ -1,4 +1,4 @@
-//// Agent Shield — the vault holding a user's reserve.
+//// Rebal — the vault holding a user's reserve.
 ////
 //// `OwnerSpend`: the owner may do anything; this path never reads the global
 //// settings, so it works even while agent actions are paused (I4).

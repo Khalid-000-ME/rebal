@@ -1,4 +1,4 @@
-// Plutus data encoders/decoders for Agent Shield (mirror on-chain/lib/shield/types.ak).
+// Plutus data encoders/decoders for Rebal (mirror on-chain/lib/shield/types.ak).
 import { type Data, deserializeAddress, deserializeDatum, mConStr, mConStr0, mConStr1 } from "@meshsdk/core";
 import { addressToData, credentialToData, type Credential } from "@contracts-library/meshjs";
 

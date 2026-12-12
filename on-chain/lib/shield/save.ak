@@ -1,4 +1,4 @@
-//// Agent Shield — the Save checks, as pure functions over the transaction.
+//// Rebal — the Save checks, as pure functions over the transaction.
 ////
 //// The vault and each rule script are thin wrappers around these. Every rule
 //// independently locates the single vault input, decodes its datum and its

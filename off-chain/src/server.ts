@@ -135,7 +135,7 @@ createServer(async (req, res) => {
   } catch (e) {
     res.writeHead(500).end(json({ error: short(e) }));
   }
-}).listen(port, () => console.log(`Agent Shield API on http://localhost:${port} (${env.network})`));
+}).listen(port, () => console.log(`Rebal API on http://localhost:${port} (${env.network})`));
 
 void chainTime;
 if (process.env.SHIELD_RUN_AGENT !== "0") void agentLoop();

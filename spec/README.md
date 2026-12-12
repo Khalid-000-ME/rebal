@@ -21,5 +21,5 @@ against: if the code and the spec disagree, one of them is wrong.
 
 ## Documents
 
-- [`agent-shield.md`](agent-shield.md): the Agent Shield protocol (vault, four
+- [`agent-shield.md`](agent-shield.md): the Rebal protocol (vault, four
   rule scripts, policy Settings, mock markets, threat model).

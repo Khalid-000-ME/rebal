@@ -71,9 +71,9 @@ A local throwaway chain for development and integration tests. Its `dev` is a **
 
 `spec/` holds the protocol's specification as plain Markdown: actors, assets, validators, transactions and invariants. It is the statement of intent the code is reviewed against. **Read the relevant spec before changing a validator or transaction, and update it in the same change.** If the code and the spec disagree, flag it rather than silently picking one.
 
-## The protocol: Agent Shield
+## The protocol: Rebal
 
-The gift-card example was replaced by **Agent Shield**: a vault whose reserve an AI agent may only move into the owner's own positions (or back to the owner), checked by four withdraw-0 rule scripts, with per-user policies in contracts-library Settings. Read [`spec/agent-shield.md`](spec/agent-shield.md) before changing a validator or transaction. On-chain: `on-chain/validators/` (thin wrappers) and `on-chain/lib/shield/` (logic, fixtures, tests). Off-chain: `off-chain/src/shield/` (SDK), `off-chain/src/agent/` (agent, keeper, attack lab), `off-chain/src/emulator.ts` (in-memory chain for tests). Runtime prompts for the product's own agent are in `off-chain/prompts/`.
+The gift-card example was replaced by **Rebal**: a vault whose reserve an AI agent may only move into the owner's own positions (or back to the owner), checked by four withdraw-0 rule scripts, with per-user policies in contracts-library Settings. Read [`spec/agent-shield.md`](spec/agent-shield.md) before changing a validator or transaction. On-chain: `on-chain/validators/` (thin wrappers) and `on-chain/lib/shield/` (logic, fixtures, tests). Off-chain: `off-chain/src/shield/` (SDK), `off-chain/src/agent/` (agent, keeper, attack lab), `off-chain/src/emulator.ts` (in-memory chain for tests). Runtime prompts for the product's own agent are in `off-chain/prompts/`.
 
 ## Cardano knowledge: use cardano-dev-skills
 

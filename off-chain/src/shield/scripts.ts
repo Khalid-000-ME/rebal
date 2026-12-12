@@ -1,4 +1,4 @@
-// Derive every Agent Shield script from the bundled blueprint and a deployment.
+// Derive every Rebal script from the bundled blueprint and a deployment.
 import {
   applyParamsToScript,
   builtinByteString,

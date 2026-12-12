@@ -1,4 +1,4 @@
-// Agent Shield SDK: every transaction of the protocol, as Mesh 2 TxBuilder parts.
+// Rebal SDK: every transaction of the protocol, as Mesh 2 TxBuilder parts.
 // Framework-agnostic (no node:fs), usable from the agent, the CLI, tests and the frontend.
 import {
   type BuiltTx,

@@ -24,7 +24,7 @@ off-chain/.env
 .DS_Store
 Thumbs.db
 
-# Agent Shield: local secrets and state
+# Rebal: local secrets and state
 .env.local
 **/.env.local
 off-chain/keys/

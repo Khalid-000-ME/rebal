@@ -1,4 +1,4 @@
-// Agent Shield CLI. Run via the root Justfile (`just <recipe>`), or:
+// Rebal CLI. Run via the root Justfile (`just <recipe>`), or:
 import { rmSync } from "node:fs";
 //   npx tsx src/cli.ts <command> [args]
 import { stringToHex, type BuiltTx } from "@meshsdk/core";

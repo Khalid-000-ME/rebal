@@ -1,4 +1,4 @@
-//// Agent Shield — shared on-chain types.
+//// Rebal — shared on-chain types.
 
 use aiken/crypto.{ScriptHash}
 use cardano/address.{Address, Credential}

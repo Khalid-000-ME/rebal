@@ -1,4 +1,4 @@
-# Off-chain component (MeshJS + contracts-library): Agent Shield SDK, CLI and agent
+# Off-chain component (MeshJS + contracts-library): Rebal SDK, CLI and agent
 # Part of agent-shield
 #
 # @meshsdk/core is pinned exactly in package.json, within the Mesh 2 peer
