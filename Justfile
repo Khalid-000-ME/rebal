@@ -49,3 +49,47 @@ clean:
     just -f devnet/Justfile clean
     rm -f blueprint/plutus.json
     @echo '{{BOLD + GREEN}}✓ Clean complete{{NORMAL}}'
+
+# --- Agent Shield (see README) ---
+fund:
+    @just -f off-chain/Justfile fund
+deploy:
+    @just -f off-chain/Justfile deploy
+oracle-set p:
+    @just -f off-chain/Justfile oracle-set {{p}}
+loan-open id="loan-1":
+    @just -f off-chain/Justfile loan-open {{id}}
+shield-create id="loan-1":
+    @just -f off-chain/Justfile shield-create {{id}}
+status:
+    @just -f off-chain/Justfile status
+agent *args:
+    @just -f off-chain/Justfile agent {{args}}
+keeper *args:
+    @just -f off-chain/Justfile keeper {{args}}
+attack kind="inject":
+    @just -f off-chain/Justfile attack {{kind}}
+owner-withdraw:
+    @just -f off-chain/Justfile owner-withdraw
+liquidate:
+    @just -f off-chain/Justfile liquidate
+buyback-exercise:
+    @just -f off-chain/Justfile buyback-exercise
+buyback-claim:
+    @just -f off-chain/Justfile buyback-claim
+escrow-refund:
+    @just -f off-chain/Justfile escrow-refund
+policy-show:
+    @just -f off-chain/Justfile policy-show
+policy-propose ada="1000":
+    @just -f off-chain/Justfile policy-propose {{ada}}
+policy-apply:
+    @just -f off-chain/Justfile policy-apply
+demo:
+    @just -f off-chain/Justfile demo
+
+# Web app (monitor, attack lab, log). Talks to `just serve`; frontend/.env is optional (see .env.example).
+frontend:
+    cd frontend && npm install --no-fund --no-audit && npm run dev -- --host
+serve:
+    @just -f off-chain/Justfile serve

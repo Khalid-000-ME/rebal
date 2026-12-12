@@ -1,5 +1,4 @@
-# Off-chain component (MeshJS + contracts-library, beta) — GiftCard gated by
-# the Settings protocol's pause flag
+# Off-chain component (MeshJS + contracts-library): Agent Shield SDK, CLI and agent
 # Part of agent-shield
 #
 # @meshsdk/core is pinned exactly in package.json, within the Mesh 2 peer
@@ -26,35 +25,86 @@ build: _install
 test: _install
     @npm run --silent test
 
-# Status: the loaded blueprint, env readiness and the current Settings value.
-dev: _install
-    npm run start
+cli := "npx tsx src/cli.ts"
 
-# Launch the Settings instance (pause_protocol = false), owned by your wallet's
-# key, and save it to settings.json. Gift cards are bound to it. <delay> is the
-# minimum ms between proposing a change and applying it.
-settings-init delay="0": _install
-    npx tsx src/cli.ts settings-init {{delay}}
+# Show role wallets and balances.
+keys: _install
+    {{cli}} keys
 
-# Pause the protocol: propose pause_protocol = true, then apply it.
-pause: _install
-    npx tsx src/cli.ts pause
+# Fund role wallets (devnet faucet, or from the operator on preprod).
+fund: _install
+    {{cli}} fund
 
-# Unpause the protocol: propose pause_protocol = false, then apply it.
-unpause: _install
-    npx tsx src/cli.ts unpause
+# Deploy oracle NFT, global Settings, register the 4 rule stake credentials.
+deploy: _install
+    {{cli}} deploy
 
-# Create a gift card: mint a token and lock <lovelace> at the script address.
-# Submits to the local devnet if one is running (INDEXER_URL in ../.env), else
-# to Demeter (needs DEMETER_API_KEY). Needs MNEMONIC either way — see
-# .env.example.
-create token lovelace: _install
-    npx tsx src/cli.ts create {{token}} {{lovelace}}
+deployment-show: _install
+    {{cli}} deployment-show
 
-# Redeem the gift card produced by the create transaction <txhash>. Fails while
-# the protocol is paused.
-redeem txhash: _install
-    npx tsx src/cli.ts redeem {{txhash}}
+# Publish an oracle price in USD per ADA, e.g. `just oracle-set 0.40`.
+oracle-set p: _install
+    {{cli}} price {{p}}
+
+loan-open id="loan-1": _install
+    {{cli}} loan-open {{id}}
+
+shield-create id="loan-1": _install
+    {{cli}} shield-create {{id}}
+
+status: _install
+    {{cli}} status
+
+agent *args: _install
+    {{cli}} agent {{args}}
+
+keeper *args: _install
+    {{cli}} keeper {{args}}
+
+# inject | overreact | foreign
+attack kind="inject": _install
+    {{cli}} attack {{kind}}
+
+owner-withdraw: _install
+    {{cli}} owner-withdraw
+
+# Grace Buyback: the owner buys liquidated collateral back / the liquidator claims after the window.
+buyback-exercise: _install
+    {{cli}} buyback-exercise
+
+buyback-claim: _install
+    {{cli}} buyback-claim
+
+# Pay-per-save escrow: fund it (done by shield-create) / take it back.
+escrow-create: _install
+    {{cli}} escrow-create
+
+escrow-refund: _install
+    {{cli}} escrow-refund
+
+liquidate: _install
+    {{cli}} liquidate
+
+policy-show: _install
+    {{cli}} policy-show
+
+# Loosen the daily cap (ADA); applies only after the policy delay.
+policy-propose ada="1000": _install
+    {{cli}} policy-propose {{ada}}
+
+policy-apply: _install
+    {{cli}} policy-apply
+
+log: _install
+    {{cli}} log
+
+# The full 5-scene demo on the current network.
+demo: _install
+    {{cli}} demo
 
 clean:
     @rm -rf node_modules dist
+
+# Local API for the web app (also runs the agent + keeper fallback loop).
+serve: _install
+    npx tsx src/server.ts
