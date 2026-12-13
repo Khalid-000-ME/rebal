@@ -14,7 +14,7 @@ const PROOF: [string, string, string | null][] = [
 ];
 
 const QUOTE =
-  "Give an AI agent a job, not your keys. It watches your loan all night, and when someone tricks it, the chain says no. *The AI was fooled,* the money wasn't.";
+  "An AI agent will get tricked eventually. Rebal makes that a non-event: the agent can be fooled, the vault can't. *The AI was fooled,* the money wasn't.";
 
 const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -100,7 +100,7 @@ function Dash({ s }: { s: State | null }) {
     ["Session", 88, "key valid"],
   ];
   return (
-    <div className="dash" role="img" aria-label="Rebal monitor: loan health, reserve, price, escrow, health chart and the four on-chain guards">
+    <div className="dash" role="img" aria-label="Rebal live monitor: loan health, reserve, price, escrow, health chart and the four on-chain guards">
       <aside className="dside">
         <div className="dlogo"><Logo size={20} /> Rebal</div>
         {[
@@ -179,7 +179,7 @@ export function Landing({ onEnter }: { onEnter: (demo: boolean) => void }) {
     const spans = Array.from(words.current?.querySelectorAll<HTMLSpanElement>("span.w") ?? []);
     const io = new IntersectionObserver((es) => es.forEach((e) => e.isIntersecting && e.target.classList.add("vis")), { threshold: 0.15 });
     root.current?.querySelectorAll(".reveal").forEach((el) => io.observe(el));
-    const scalers = Array.from(root.current?.querySelectorAll<HTMLElement>(".sect .st, .sect > p, .three, .rules, .flow, .timeline, .qin") ?? []);
+    const scalers = Array.from(root.current?.querySelectorAll<HTMLElement>(".sect .st, .sect > p, .three, .rules, .flow, .timeline, .split, .qin") ?? []);
     let raf = 0;
     const frame = () => {
       raf = 0;
@@ -249,8 +249,9 @@ export function Landing({ onEnter }: { onEnter: (demo: boolean) => void }) {
             <a className="lbrand" href="#hero"><Logo /> Rebal</a>
             <div className="links">
               <a href="#hero" aria-current="page">Home</a>
+              <a href="#what">What it is</a>
               <a href="#how">How it works</a>
-              <a href="#guards">Guards</a>
+              <a href="#who">Who uses it</a>
               <a href="#proof">Proof</a>
             </div>
           </div>
@@ -261,14 +262,14 @@ export function Landing({ onEnter }: { onEnter: (demo: boolean) => void }) {
         </nav>
 
         <div id="copy" ref={copy}>
-          <a className="tag liquid-glass in" style={{ "--y": "10px", "--d": ".5s" } as React.CSSProperties} href="#proof">
-            <span className="new">Tooling</span><span>Guardrails for AI agents on Cardano</span><Chev />
+          <a className="tag liquid-glass in" style={{ "--y": "10px", "--d": ".5s" } as React.CSSProperties} href="#what">
+            <span className="new">Protocol</span><span>Live on Cardano preprod</span><Chev />
           </a>
           <h1 className="in" style={{ "--t": ".1s" } as React.CSSProperties}>
-            Your AI agent.<br />Your money <span className="serif">stays yours.</span>
+            Let an AI guard your loan.<br /><span className="serif">Without your keys.</span>
           </h1>
           <p className="subtitle in" style={{ "--t": ".2s" } as React.CSSProperties}>
-            Rebal lets an AI top up your loan before it gets liquidated,<br /> while Cardano smart contracts make sure it can never send your money anywhere else.
+            Rebal is an on-chain safety layer for AI agents that manage money. An agent tops up your loan before liquidation, and Cardano validators make sure it can only ever pay into your own position, in the right amount.
           </p>
           <div className="ctas in" style={{ "--t": ".3s" } as React.CSSProperties}>
             <button className="start" onClick={() => onEnter(false)}>Open live monitor <Arrow /></button>
@@ -277,9 +278,8 @@ export function Landing({ onEnter }: { onEnter: (demo: boolean) => void }) {
               Try to hack it
             </button>
           </div>
-          <Quickstart />
           <div className="meta in" style={{ "--t": ".36s" } as React.CSSProperties}>
-            <span><i>✓</i> Aiken validators + TypeScript SDK</span><span><i>✓</i> Proven on preprod</span>
+            <span><i>✓</i> 4 on-chain rules per payout</span><span><i>✓</i> Keeper fallback</span><span><i>✓</i> Owner can always withdraw</span>
           </div>
         </div>
 
@@ -292,18 +292,34 @@ export function Landing({ onEnter }: { onEnter: (demo: boolean) => void }) {
         </div>
       </section>
 
-      <section className="sect reveal">
-        <h2 className="st">The problem, <span className="serif">simply.</span></h2>
+      <section id="what" className="sect">
+        <span className="eyebrow">What Rebal is</span>
+        <h2 className="st">A vault your AI agent <span className="serif">can't rob.</span></h2>
+        <p className="center mut">
+          Rebal is an on-chain safety layer for AI agents that manage money. Instead of handing an agent your keys,
+          you put a rescue reserve in a Cardano smart-contract vault. The agent can only <b>ask</b> the vault to pay,
+          and the chain checks every request against your rules.
+        </p>
         <div className="three">
-          <div className="pcard liquid-glass"><div className="num">01</div><h3>Prices crash fast</h3><p>A 15% drop can push a healthy loan to liquidation before you wake up.</p></div>
-          <div className="pcard liquid-glass"><div className="num">02</div><h3>Bots could help…</h3><p>An AI agent can watch 24/7 and react in seconds.</p></div>
-          <div className="pcard liquid-glass"><div className="num">03</div><h3>…but bots get hacked</h3><p>Hand an AI your keys and one bad prompt can drain your wallet.</p></div>
+          <div className="pcard liquid-glass"><div className="num">01</div><h3>Your loan</h3><p>A collateralised loan that gets liquidated if the ADA price falls too far.</p></div>
+          <div className="pcard liquid-glass"><div className="num">02</div><h3>Your vault</h3><p>A reserve of ADA held by a validator, with your policy: when to act, how far to restore, how much per day.</p></div>
+          <div className="pcard liquid-glass"><div className="num">03</div><h3>The agent</h3><p>An AI that watches the price 24/7 and requests a top-up. It holds a short-lived key, never your funds.</p></div>
         </div>
       </section>
 
-      <section id="how" className="sect reveal">
+      <section id="how" className="sect">
+        <span className="eyebrow">How a save works</span>
         <h2 className="st">The agent asks. <span className="serif">The chain decides.</span></h2>
-        <p className="center mut">Your reserve sits in a vault. Every payout the agent requests is checked by Cardano before it happens.</p>
+        <div className="rules steps">
+          {[
+            ["Price drops", "ADA falls and the loan's health slips below your trigger, say 1.20."],
+            ["Agent asks", "The agent builds one transaction: exactly enough ADA from the vault to bring health back to 1.50."],
+            ["Rules check", "Four rule scripts run inside the transaction. If any one fails, Cardano rejects the whole thing."],
+            ["Loan saved", "The top-up lands in your loan and the agent earns a small fee from your pay-per-save escrow."],
+          ].map(([t, d], i) => (
+            <div key={t} className="rule liquid-glass"><div className="num">0{i + 1}</div><h3>{t}</h3><p>{d}</p></div>
+          ))}
+        </div>
         <div className="flow">
           <div className="node liquid-glass"><b>Your vault</b><small>reserve in ADA</small></div>
           <div className="lanes">
@@ -316,37 +332,71 @@ export function Landing({ onEnter }: { onEnter: (demo: boolean) => void }) {
         </div>
       </section>
 
-      <section id="guards" className="sect reveal">
-        <h2 className="st">Four guards. <span className="serif">Every move.</span></h2>
+      <section id="guards" className="sect">
+        <span className="eyebrow">The rules</span>
+        <h2 className="st">Four checks. <span className="serif">Every payout.</span></h2>
         <div className="rules">
           {[
-            ["Direction", "Money may only go to the owner's own positions, or back to the owner."],
-            ["Need bound", "Never more than the oracle says the loan needs to reach its target (+2%)."],
-            ["Rate limit", "A cooldown between saves, and a daily spending cap."],
-            ["Session", "The agent's key expires. If the agent goes silent, a backup keeper may act."],
+            ["Direction", "Money may only go to the owner's own approved positions, or back to the owner."],
+            ["Need bound", "Never more than the oracle price says the loan needs to reach its target, plus 2%."],
+            ["Rate limit", "A cooldown between saves and a daily spending cap, tracked in the vault's datum."],
+            ["Session", "The agent's key expires. After a grace period, a backup keeper is allowed to act."],
           ].map(([t, d], i) => (
-            <div key={t} className="rule liquid-glass" style={{ animationDelay: `${i * 0.12}s` }}>
-              <div className="num">0{i + 1}</div><h3>{t}</h3><p>{d}</p>
-            </div>
+            <div key={t} className="rule liquid-glass"><div className="num">0{i + 1}</div><h3>{t}</h3><p>{d}</p></div>
           ))}
         </div>
-        <p className="center mut small">Each guard is its own Aiken "withdraw-0" script. All four must pass or the transaction is rejected, whatever the AI says.</p>
+        <p className="center mut small">Each rule is its own Aiken "withdraw-0" script. Your policy lives in a contracts-library Settings instance, and loosening it goes through a propose → delay → apply cycle.</p>
       </section>
 
-      <section className="sect reveal">
-        <h2 className="st">Safety nets <span className="serif">on top.</span></h2>
-        <div className="three">
-          <div className="pcard liquid-glass"><h3>Keeper fallback</h3><p>If the AI is offline, a keeper can perform the same tightly-checked save after a grace period.</p></div>
-          <div className="pcard liquid-glass"><h3>Pay per save</h3><p>The agent or keeper earns a small fee from an escrow, only for a successful save.</p></div>
-          <div className="pcard liquid-glass"><h3>Grace Buyback</h3><p>Even if liquidated, your collateral waits in a vault so you can buy it back at a fair price and keep your equity.</p></div>
+      <section id="wrong" className="sect">
+        <span className="eyebrow">When things go wrong</span>
+        <h2 className="st">Built for the <span className="serif">bad night.</span></h2>
+        <div className="rules">
+          {[
+            ["Agent hijacked", "A prompt injection tells it to fund an attacker's loan, or dump the whole reserve. The rules reject it on-chain."],
+            ["Agent offline", "After the grace period, a keeper runs the exact same checked save and earns the fee instead."],
+            ["Crash too deep", "If the loan is liquidated anyway, collateral goes to a Grace Buyback vault so you can buy it back and keep your equity."],
+            ["You want out", "The owner can withdraw the whole reserve at any time. No agent, keeper or rule can stop that."],
+          ].map(([t, d]) => (
+            <div key={t} className="rule liquid-glass"><h3>{t}</h3><p>{d}</p></div>
+          ))}
         </div>
       </section>
 
-      <section id="proof" className="sect reveal">
-        <h2 className="st">Proven on <span className="serif">preprod.</span></h2>
+      <section id="who" className="sect">
+        <span className="eyebrow">Who uses it</span>
+        <h2 className="st">Three roles, <span className="serif">one vault.</span></h2>
+        <div className="three">
+          <div className="pcard liquid-glass"><h3>Loan owners</h3><p>Open a shield on a loan, fund the reserve and the escrow, pick trigger, target and daily cap. Watch it in the monitor; withdraw any time.</p></div>
+          <div className="pcard liquid-glass"><h3>Agent builders</h3><p>Point your agent at the SDK. It builds the save transaction; the vault enforces the rules, so a compromised agent can't lose user funds.</p></div>
+          <div className="pcard liquid-glass"><h3>Keepers</h3><p>Run the fallback bot. When an agent goes silent past the grace period, perform the save and collect the per-save fee.</p></div>
+        </div>
+      </section>
+
+      <section id="run" className="sect">
+        <span className="eyebrow">Run it yourself</span>
+        <h2 className="st">Clone, test, <span className="serif">break it.</span></h2>
+        <div className="split">
+          <div className="repo">
+            {[
+              ["on-chain/", "Aiken validators: vault, four rules, save escrow, Grace Buyback, mock lending and oracle. 477 checks."],
+              ["off-chain/", "TypeScript SDK on MeshJS that builds every transaction, plus the AI agent, keeper and CLI."],
+              ["frontend/", "This site and the app: live monitor, setup, activity log and attack lab."],
+              ["devnet/", "Yaci DevKit local chain for the integration test."],
+            ].map(([d, t]) => (
+              <div key={d} className="ritem"><code>{d}</code><p>{t}</p></div>
+            ))}
+          </div>
+          <Quickstart />
+        </div>
+      </section>
+
+      <section id="proof" className="sect">
+        <span className="eyebrow">Proof</span>
+        <h2 className="st">Every scene, <span className="serif">on preprod.</span></h2>
         <div className="timeline">
           {PROOF.map(([what, res, tx], i) => (
-            <div key={i} className="tl" style={{ animationDelay: `${i * 0.08}s` }}>
+            <div key={i} className="tl">
               <span className={`tl-dot ${tx ? "ok" : "block"}`}>{tx ? "✓" : "✕"}</span>
               <div>
                 <b>{what}</b>
@@ -354,6 +404,25 @@ export function Landing({ onEnter }: { onEnter: (demo: boolean) => void }) {
               </div>
             </div>
           ))}
+        </div>
+      </section>
+
+      <section id="limits" className="sect">
+        <span className="eyebrow">Honest scope</span>
+        <h2 className="st">What's real, <span className="serif">what's mocked.</span></h2>
+        <div className="split even">
+          <div className="pcard liquid-glass"><h3>Real</h3><ul>
+            <li>Vault, four rules, escrow and buyback validators, deployed on preprod</li>
+            <li>The AI agent, keeper and SDK building real transactions</li>
+            <li>Attacks rejected by the deployed scripts</li>
+            <li>Policy changes through contracts-library Settings</li>
+          </ul></div>
+          <div className="pcard liquid-glass"><h3>Mocked for the demo</h3><ul>
+            <li>The lending market: a small loan validator we wrote</li>
+            <li>The price oracle: an operator-set price feed</li>
+            <li>The SDK isn't published to npm yet; use it from the repo</li>
+            <li>Not audited; testnet only</li>
+          </ul></div>
         </div>
       </section>
 
@@ -369,7 +438,7 @@ export function Landing({ onEnter }: { onEnter: (demo: boolean) => void }) {
             <button className="demo" onClick={() => onEnter(true)}>Open the attack lab</button>
           </div>
           <div className="stats">
-            <div><b>4</b><span>On-chain guards per save</span></div>
+            <div><b>4</b><span>On-chain rules per payout</span></div>
             <div><b>6 / 6</b><span>Demo scenes passed on preprod</span></div>
             <div><b>0 ₳</b><span>Lost to the simulated attacks</span></div>
           </div>
@@ -377,8 +446,8 @@ export function Landing({ onEnter }: { onEnter: (demo: boolean) => void }) {
       </section>
 
       <footer className="foot">
-        <span>Rebal · Aiken, MeshJS and contracts-library on Cardano</span>
-        <nav aria-label="Footer"><a href="#how">How it works</a><a href="#guards">Guards</a><a href="#proof">Proof</a><a href="https://github.com/Khalid-000-ME/rebal" target="_blank" rel="noreferrer">GitHub</a></nav>
+        <span>Rebal · Aiken, MeshJS and contracts-library on Cardano · testnet only, not audited</span>
+        <nav aria-label="Footer"><a href="#what">What it is</a><a href="#run">Run it</a><a href="#proof">Proof</a><a href="https://github.com/Khalid-000-ME/rebal" target="_blank" rel="noreferrer">GitHub</a></nav>
       </footer>
     </div>
   );
