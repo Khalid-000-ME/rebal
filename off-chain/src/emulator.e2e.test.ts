@@ -14,6 +14,7 @@ it(
     process.env.SHIELD_KEYS_DIR = join(dir, "keys");
     process.env.SHIELD_LOG_DIR = join(dir, "logs");
     delete process.env.ANTHROPIC_API_KEY;
+    delete process.env.NVIDIA_API_KEY;
     const { loadEnv } = await import("./node.js");
     const { demo } = await import("./cli.js");
     await expect(demo(loadEnv())).resolves.toBeUndefined();

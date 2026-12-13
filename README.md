@@ -118,9 +118,9 @@ The frontend is static (`frontend/`, Vite, output `dist`) and deploys to Vercel 
 | **Attack lab** | **Activity** |
 | ![Attack lab](docs/screenshots/attack-lab.png) | ![Activity](docs/screenshots/activity.png) |
 
-### Optional: Claude explanations
+### Optional: LLM explanations
 
-Set `ANTHROPIC_API_KEY` in `off-chain/.env.local`, or run `ant auth login` and set `AGENT_LLM=claude`. The agent then asks Claude (`claude-opus-5-5`) to explain each save in two sentences for the owner. The LLM never chooses amounts or destinations: the deterministic engine decides, and the chain enforces.
+Set `NVIDIA_API_KEY` in `off-chain/.env.local` to have NVIDIA's hosted Nemotron (`nvidia/nemotron-3.5-lightning-30b-a3b`, reasoning off; override with `AGENT_LLM_MODEL`) explain each save in two sentences for the owner. Alternatively set `ANTHROPIC_API_KEY` (or run `ant auth login` and set `AGENT_LLM=claude`) to use Claude instead. The LLM never chooses amounts or destinations: the deterministic engine decides, and the chain enforces.
 
 ## Demo scenes
 

@@ -15,7 +15,8 @@ describe.skipIf(!devnet)("agent shield e2e (devnet)", () => {
       process.env.SHIELD_STATE_DIR = dir;
       process.env.SHIELD_KEYS_DIR = join(dir, "keys");
       process.env.SHIELD_LOG_DIR = join(dir, "logs");
-      delete process.env.ANTHROPIC_API_KEY; // deterministic agent
+      delete process.env.ANTHROPIC_API_KEY;
+    delete process.env.NVIDIA_API_KEY; // deterministic agent
       const { loadEnv } = await import("./node.js");
       const { demo } = await import("./cli.js");
       await expect(demo(loadEnv())).resolves.toBeUndefined();
