@@ -1,8 +1,12 @@
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { ada, api, hf, type LogEntry, type State } from "./api";
 import { Landing, Logo } from "./Landing";
+import "./landing.css";
+import "./app.css";
 
 const demoMode = new URLSearchParams(location.search).has("demo");
+const scan = (tx: string) => `https://preprod.cardanoscan.io/transaction/${tx}`;
+const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 
 export function Root() {
   const inApp = () => demoMode || location.hash === "#app";
@@ -24,15 +28,36 @@ export function Root() {
     );
   return <App />;
 }
-type Tab = "monitor" | "setup" | "log" | "attack" | "policy";
+
+type Tab = "monitor" | "setup" | "log" | "policy" | "attack";
+const ICONS: Record<Tab, string> = {
+  monitor: "M2 13V8m4 5V4m4 9V7m4 6V2",
+  log: "M2 8h3l2-5 2 10 2-5h3",
+  policy: "M8 1.5 13.5 4v4c0 3.5-2.4 5.6-5.5 6.5C4.9 13.6 2.5 11.5 2.5 8V4z",
+  setup: "M8 5.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM8 1v2m0 10v2M1 8h2m10 0h2",
+  attack: "M8 2v6m0 3v1M2 14h12L8 2z",
+};
+const TITLES: Record<Tab, [string, string]> = {
+  monitor: ["Live monitor", "Loan health, reserve and defenders"],
+  setup: ["Set up a shield", "Pick the rules, run two commands"],
+  log: ["Activity", "Every decision, with its hash"],
+  policy: ["Policy", "Current rules and pending changes"],
+  attack: ["Attack lab", "The agent's own clamp is off. Only the chain is left."],
+};
+
+const Icon = ({ d }: { d: string }) => (
+  <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path d={d} fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
+);
 
 export function App() {
   const [tab, setTab] = useState<Tab>(demoMode ? "attack" : "monitor");
   const [state, setState] = useState<State | null>(null);
   const [log, setLog] = useState<LogEntry[]>([]);
   const [err, setErr] = useState<string | null>(null);
+  const [nav, setNav] = useState(false);
 
   useEffect(() => {
+    document.body.classList.add("paper");
     let alive = true;
     const tick = async () => {
       try {
@@ -50,201 +75,330 @@ export function App() {
     return () => {
       alive = false;
       clearInterval(id);
+      document.body.classList.remove("paper");
     };
   }, []);
 
-  const tabs: [Tab, string][] = [
-    ["monitor", "Live monitor"],
-    ["setup", "Set up shield"],
-    ["log", "Activity log"],
-    ["policy", "Policy"],
-    ...(demoMode ? ([["attack", "Attack lab"]] as [Tab, string][]) : []),
-  ];
+  const tabs: Tab[] = ["monitor", "log", "policy", "setup", ...(demoMode ? (["attack"] as Tab[]) : [])];
+  const pick = (t: Tab) => { setTab(t); setNav(false); scrollTo(0, 0); };
 
   return (
-    <div className="app">
-      <header>
-        <div className="brand">
-          <a className="home" href={location.pathname}><Logo /> Rebal</a>
-          <span className="tag"><span className="live" /> {state?.network ?? "…"}</span>
+    <div className="L A">
+      <aside className={`side ${nav ? "open" : ""}`}>
+        <a className="s-brand" href={location.pathname}><Logo size={24} ink="#111" bg="#f3f2ef" /><b>Rebal</b></a>
+        <span className="mono s-grp">Workspace</span>
+        {tabs.map((t) => (
+          <button key={t} className={`s-item ${tab === t ? "on" : ""}`} onClick={() => pick(t)}>
+            <Icon d={ICONS[t]} />{TITLES[t][0]}
+            {t === "log" && log.length > 0 && <span className="cnt mono">{log.length}</span>}
+          </button>
+        ))}
+        <div className="s-foot">
+          <div className="s-stat"><i className={`dot ${state?.agent.on ? "g" : "r"}`} /><span>Agent {state ? (state.agent.on ? "online" : "offline") : "…"}</span></div>
+          <div className="s-stat"><i className="dot" style={{ background: "#e8b33b" }} /><span>Keeper standing by</span></div>
+          <div className="s-net mono"><i className="dot g pulse" />{state?.network ?? "connecting"}</div>
         </div>
-        <p className="sub">An AI that can only save your money, <span className="serif">never move it away.</span></p>
-        <nav>
-          {tabs.map(([t, label]) => (
-            <button key={t} className={tab === t ? "on" : ""} onClick={() => setTab(t)}>
-              {label}
-            </button>
-          ))}
-        </nav>
-      </header>
-      {err && <div className="banner">Can't reach the Rebal API: {err}. Run <code>just serve</code>.</div>}
-      {state && tab === "monitor" && (state.closed ? <Closed s={state} /> : <Monitor s={state} />)}
-      {tab === "setup" && <Setup s={state} />}
-      {tab === "log" && <Log entries={log} />}
-      {state && tab === "policy" && <Policy s={state} />}
-      {state && tab === "attack" && <AttackLab s={state} log={log} />}
+      </aside>
+      <button className="s-toggle mono" onClick={() => setNav(!nav)} aria-expanded={nav}>{nav ? "Close" : "Menu"}</button>
+
+      <main className="a-main">
+        <header className="a-top">
+          <div>
+            <span className="mono eyebrow"><i className="dot r" />{TITLES[tab][1]}</span>
+            <h1>{TITLES[tab][0]}</h1>
+          </div>
+          <div className="a-actions">
+            {state && <span className="a-pill mono"><i className="dot g pulse" />ADA ${(Number(state.priceE6) / 1e6).toFixed(4)}</span>}
+            {!demoMode && <a className="a-pill mono" href="?demo=1#app">Attack lab</a>}
+          </div>
+        </header>
+        {err && <div className="a-banner"><i className="dot r" />Can't reach the Rebal API ({err}). Start it with <code>just serve</code>.</div>}
+        {!state && !err && <div className="a-loading mono">Reading the chain… (preprod via a public API, this can take a minute)</div>}
+        <div className="a-page" key={tab}>
+          {state && tab === "monitor" && (state.closed ? <Closed s={state} /> : <Monitor s={state} log={log} />)}
+          {tab === "setup" && <Setup s={state} />}
+          {tab === "log" && <Log entries={log} />}
+          {state && tab === "policy" && <Policy s={state} />}
+          {state && tab === "attack" && <AttackLab s={state} log={log} />}
+        </div>
+      </main>
     </div>
   );
 }
 
-function Gauge({ bps, trigger, target }: { bps: number; trigger: number; target: number }) {
-  const max = 25_000;
-  const pct = (v: number) => `${Math.min(100, (v / max) * 100)}%`;
+/* ---------------- shared pieces ---------------- */
+
+const Card = ({ title, aside, children, className = "" }: { title?: string; aside?: ReactNode; children: ReactNode; className?: string }) => (
+  <section className={`c ${className}`}>
+    {(title || aside) && <div className="c-h"><span className="mono">{title}</span>{aside}</div>}
+    {children}
+  </section>
+);
+
+/** Ring of ticks for the live health, with trigger and target marks. */
+function HealthDial({ bps, trigger, target }: { bps: number; trigger: number; target: number }) {
+  const N = 90;
+  const lo = 9000, hi = 17000;
+  const pos = (v: number) => clamp((v - lo) / (hi - lo));
+  const frac = pos(bps);
   const zone = bps < 10_000 ? "liq" : bps < trigger ? "danger" : bps < target ? "warn" : "ok";
   return (
-    <div className="gauge">
-      <div className="bar">
-        <div className={`fill ${zone}`} style={{ width: pct(bps) }} />
-        <div className="mark liqmark" style={{ left: pct(10_000) }} title="liquidation 1.0" />
-        <div className="mark" style={{ left: pct(trigger) }} title="trigger" />
-        <div className="mark target" style={{ left: pct(target) }} title="target" />
-      </div>
-      <div className="legend">
-        <span>1.0 liquidation</span>
-        <span>{hf(trigger)} trigger</span>
-        <span>{hf(target)} target</span>
+    <div className={`hdial ${zone}`} role="img" aria-label={`Loan health ${hf(bps)}`}>
+      <svg viewBox="0 0 300 300" aria-hidden="true">
+        {Array.from({ length: N }, (_, k) => {
+          const a = (k / N) * Math.PI * 2 - Math.PI / 2;
+          const r1 = 124, r2 = k % 9 === 0 ? 140 : 133;
+          return <line key={k} x1={150 + r1 * Math.cos(a)} y1={150 + r1 * Math.sin(a)} x2={150 + r2 * Math.cos(a)} y2={150 + r2 * Math.sin(a)} className={k / N <= frac ? "on" : ""} />;
+        })}
+        {[[10_000, "liq"], [trigger, "trg"], [target, "tgt"]].map(([v, c]) => {
+          const a = pos(v as number) * Math.PI * 2 - Math.PI / 2;
+          return <circle key={c as string} cx={150 + 148 * Math.cos(a)} cy={150 + 148 * Math.sin(a)} r="3.5" className={`m ${c}`} />;
+        })}
+        <circle cx="150" cy="150" r="102" className="core" />
+      </svg>
+      <div className="hd-c">
+        <span className="mono">Loan health</span>
+        <b>{hf(bps)}</b>
+        <span className="mono st">{zone === "ok" ? "healthy" : zone === "warn" ? "below target" : zone === "danger" ? "below trigger" : "liquidatable"}</span>
       </div>
     </div>
   );
 }
 
-function Monitor({ s }: { s: State }) {
+const KV = ({ rows }: { rows: [string, ReactNode][] }) => (
+  <dl className="kv2">{rows.map(([k, v]) => <Fragment key={k}><dt>{k}</dt><dd>{v}</dd></Fragment>)}</dl>
+);
+
+/* ---------------- monitor ---------------- */
+
+function Monitor({ s, log }: { s: State; log: LogEntry[] }) {
   const h = Number(s.healthBps);
+  const p = s.policy;
   const keeperIn = s.keeper.eligibleAt ? Math.max(0, Math.round((s.keeper.eligibleAt - s.now) / 1000)) : null;
+  const spent = Number(s.vault.spentToday), cap = Number(p.maxPerDay);
+  const last = log.find((e) => e.outcome === "submitted" && e.actor !== "attack");
+  const [busy, setBusy] = useState(false);
   return (
-    <main className="grid fade-in">
-      <section className="card wide">
-        <h2>Loan health</h2>
-        <div className={`big ${h < s.policy.triggerHealthBps ? "bad" : "good"}`}>{hf(h)}</div>
-        <Gauge bps={h} trigger={s.policy.triggerHealthBps} target={s.policy.targetHealthBps} />
-        <div className="kv">
-          <span>Collateral</span><b>{ada(s.loan.collateral)} ADA</b>
-          <span>Debt</span><b>{ada(s.loan.debt)} USDM</b>
-          <span>ADA price</span><b>${(Number(s.priceE6) / 1e6).toFixed(4)}</b>
-          <span>Needed to reach target</span><b>{ada(s.needLovelace)} ADA</b>
+    <div className="g-mon">
+      <Card title="Loan" className="span2 hero-card" aside={<span className="mono muted">{s.loan ? "loan-1" : ""}</span>}>
+        <div className="hc">
+          <HealthDial bps={h} trigger={p.triggerHealthBps} target={p.targetHealthBps} />
+          <div className="hc-r">
+            <div className="stats4">
+              <div><span className="mono">Collateral</span><b>{ada(s.loan.collateral)} ₳</b></div>
+              <div><span className="mono">Debt</span><b>{ada(s.loan.debt)} USDM</b></div>
+              <div><span className="mono">ADA price</span><b>${(Number(s.priceE6) / 1e6).toFixed(4)}</b></div>
+              <div><span className="mono">Needed for target</span><b>{ada(s.needLovelace)} ₳</b></div>
+            </div>
+            <div className="scale">
+              <div className="sc-bar">
+                <u style={{ width: `${clamp((h - 9000) / 8000) * 100}%` }} className={h < p.triggerHealthBps ? "bad" : ""} />
+                {[[10_000, "1.00 liq."], [p.triggerHealthBps, `${hf(p.triggerHealthBps)} trigger`], [p.targetHealthBps, `${hf(p.targetHealthBps)} target`]].map(([v, l]) => (
+                  <i key={l as string} style={{ left: `${clamp(((v as number) - 9000) / 8000) * 100}%` }}><span className="mono">{l}</span></i>
+                ))}
+              </div>
+            </div>
+          </div>
         </div>
-      </section>
-      <section className="card">
-        <h2>Shield reserve</h2>
-        <div className="big">{ada(s.vault.lovelace)} ADA</div>
-        <div className="kv">
-          <span>Spent today</span><b>{ada(s.vault.spentToday)} / {ada(s.policy.maxPerDay)} ADA</b>
-          <span>Max per save</span><b>{ada(s.policy.maxPerSave)} ADA</b>
-          <span>Last save</span><b>{s.vault.lastSaveAt ? new Date(s.vault.lastSaveAt).toLocaleTimeString() : "never"}</b>
+      </Card>
+
+      <Card title="Shield reserve" aside={<span className="mono muted">vault</span>}>
+        <div className="num">{ada(s.vault.lovelace)}<small>₳</small></div>
+        <div className="meter"><span className="mono">Spent today</span><span className="mono">{ada(s.vault.spentToday)} / {ada(p.maxPerDay)} ₳</span></div>
+        <div className="mbar"><u style={{ width: `${cap ? clamp(spent / cap) * 100 : 0}%` }} /></div>
+        <KV rows={[["Max per save", `${ada(p.maxPerSave)} ₳`], ["Last save", s.vault.lastSaveAt ? new Date(s.vault.lastSaveAt).toLocaleTimeString() : "never"]]} />
+        <button className="btn ghost wide" disabled={busy} onClick={async () => { setBusy(true); try { await api.ownerWithdraw(); } finally { setBusy(false); } }}>
+          {busy ? "Submitting…" : "Owner: withdraw everything"}
+        </button>
+      </Card>
+
+      <Card title="Defenders">
+        <div className="def">
+          <div className="d-row"><i className={`dot ${s.agent.on ? "g pulse" : "r"}`} /><b>AI agent</b><span className="mono">{s.agent.on ? "online" : "offline"}</span></div>
+          <p>{s.agent.note}</p>
+          <div className="d-row"><i className="dot" style={{ background: "#e8b33b" }} /><b>Keeper fallback</b><span className="mono">{keeperIn === null ? "standby" : keeperIn > 0 ? `in ${keeperIn}s` : "eligible"}</span></div>
+          <p>{keeperIn === null ? "Standing by while the position is healthy." : keeperIn > 0 ? `May act in ${keeperIn}s if the agent stays silent.` : "Eligible to save now."}</p>
         </div>
-        <button className="ghost" onClick={() => api.ownerWithdraw()}>Owner: withdraw everything</button>
-        {s.escrow && (
-          <p className="note">
-            Pay-per-save escrow: {ada(s.escrow.lovelace)} ADA left, {ada(s.escrow.feePerSave)} ADA to the agent or keeper per successful save.
-          </p>
-        )}
-      </section>
-      <BuybackCard s={s} />
-      <section className="card">
-        <h2>Defenders</h2>
-        <div className="row"><span className={`dot ${s.agent.on ? "on" : "off"}`} /> AI agent {s.agent.on ? "online" : "offline"}</div>
-        <p className="note">{s.agent.note}</p>
-        <div className="row"><span className="dot keeper" /> Keeper fallback</div>
-        <p className="note">
-          {keeperIn === null ? "standing by (position healthy)" : keeperIn > 0 ? `may act in ${keeperIn}s if the agent stays silent` : "eligible to save now"}
-        </p>
-        <p className="note">Agent key expires {new Date(s.policy.agentExpiresAt).toLocaleString()}</p>
-      </section>
-    </main>
+        <KV rows={[["Agent key expires", new Date(p.agentExpiresAt).toLocaleString()]]} />
+      </Card>
+
+      <Card title="Pay-per-save escrow">
+        {s.escrow ? (
+          <>
+            <div className="num">{ada(s.escrow.lovelace)}<small>₳</small></div>
+            <p className="muted">{ada(s.escrow.feePerSave)} ₳ goes to the agent or keeper for each successful save. Nothing for failed or rejected ones.</p>
+          </>
+        ) : <p className="muted">No escrow funded. Run <code>just escrow-create</code>.</p>}
+      </Card>
+
+      <Card title="Last real save">
+        {last ? (
+          <>
+            <div className="num sm">{ada(last.amountLovelace ?? "0")}<small>₳</small></div>
+            <KV rows={[["By", last.actor], ["Health", `${last.healthBefore} → ${last.healthAfter}`], ["Tx", last.txHash ? <a href={scan(last.txHash)} target="_blank" rel="noreferrer" className="mono lnk">{last.txHash.slice(0, 14)}… ↗</a> : "—"]]} />
+          </>
+        ) : <p className="muted">None yet. Drop the oracle price in the attack lab to trigger one.</p>}
+      </Card>
+
+      {s.buyback && <BuybackCard s={s} />}
+    </div>
   );
 }
+
+function BuybackCard({ s }: { s: State }) {
+  if (!s.buyback) return null;
+  return (
+    <Card title="Grace Buyback" className="dark span2" aside={<span className="mono">window open</span>}>
+      <p className="lead-d">Your loan was liquidated, but the collateral is being held for you.</p>
+      <div className="stats4 d">
+        <div><span className="mono">Collateral held</span><b>{ada(s.buyback.lovelace)} ₳</b></div>
+        <div><span className="mono">Buy it back for</span><b>{ada(s.buyback.priceLovelace)} ₳</b></div>
+        <div><span className="mono">Your equity</span><b className="gr">{ada((BigInt(s.buyback.lovelace) - BigInt(s.buyback.priceLovelace)).toString())} ₳</b></div>
+        <div><span className="mono">Window closes</span><b>{new Date(s.buyback.deadline).toLocaleTimeString()}</b></div>
+      </div>
+      <pre className="cmd">$ just buyback-exercise</pre>
+    </Card>
+  );
+}
+
+function Closed({ s }: { s: State }) {
+  return (
+    <div className="g-mon">
+      <Card title="No active shield" className="span2">
+        <p className="lead-l">{s.closed}</p>
+        {s.escrow && <p className="muted">The pay-per-save escrow still holds {ada(s.escrow.lovelace)} ₳. Reclaim it with <code>just escrow-refund</code>.</p>}
+        <pre className="cmd light">$ just loan-open loan-1{"\n"}$ just shield-create loan-1</pre>
+      </Card>
+      <BuybackCard s={s} />
+    </div>
+  );
+}
+
+/* ---------------- setup ---------------- */
 
 function Setup({ s }: { s: State | null }) {
   const [trigger, setTrigger] = useState(1.2);
   const [target, setTarget] = useState(1.5);
   const [daily, setDaily] = useState(800);
+  const sliders: [string, string, number, number, number, number, (v: number) => void][] = [
+    ["Act when health falls below", trigger.toFixed(2), 1.05, 2, 0.05, trigger, setTrigger],
+    ["Restore health to", target.toFixed(2), 1.2, 3, 0.05, target, setTarget],
+    ["Daily cap", `${daily} ₳`, 50, 5000, 50, daily, setDaily],
+  ];
   return (
-    <main className="grid fade-in">
-      <section className="card wide">
-        <h2>Set up a shield</h2>
-        <p>Your reserve sits in a vault that can only pay into <b>your own</b> approved positions or back to you. Four on-chain rules check every agent action.</p>
-        <label>Act when health falls below <b>{trigger.toFixed(2)}</b>
-          <input type="range" min={1.05} max={2} step={0.05} value={trigger} onChange={(e) => setTrigger(+e.target.value)} /></label>
-        <label>Restore health to <b>{target.toFixed(2)}</b>
-          <input type="range" min={1.2} max={3} step={0.05} value={target} onChange={(e) => setTarget(+e.target.value)} /></label>
-        <label>Daily cap <b>{daily} ADA</b>
-          <input type="range" min={50} max={5000} step={50} value={daily} onChange={(e) => setDaily(+e.target.value)} /></label>
-        <pre className="code">{`just loan-open loan-1
-just shield-create loan-1   # trigger ${trigger} → target ${target}, daily cap ${daily} ADA`}</pre>
-        <p className="note">Loosening a live policy goes through a propose → delay → apply cycle (ContractsLibrary Settings), so nobody can rush you into weaker rules.</p>
-        {s && <p className="note">Vault address: <code>{s.addresses.vault}</code></p>}
-      </section>
-    </main>
+    <div className="g-two">
+      <Card title="01 · Your rules">
+        <p className="muted">Your reserve sits in a vault that can only pay into your own approved positions or back to you. These numbers become your policy.</p>
+        {sliders.map(([l, v, min, max, step, val, set]) => (
+          <label key={l} className="sl">
+            <span>{l}</span><b>{v}</b>
+            <input type="range" min={min} max={max} step={step} value={val} onChange={(e) => set(+e.target.value)} />
+          </label>
+        ))}
+        <div className="hint-box"><i className="dot r" />Loosening a live policy goes through propose → delay → apply (contracts-library Settings), so nobody can rush you into weaker rules.</div>
+      </Card>
+      <Card title="02 · Create it" className="dark">
+        <p className="lead-d">Open a loan and put a shield on it with these rules.</p>
+        <pre className="cmd">{`$ just loan-open loan-1
+$ just shield-create loan-1
+  # trigger ${trigger.toFixed(2)} → target ${target.toFixed(2)}, cap ${daily} ₳/day`}</pre>
+        <ol className="steps-d">
+          <li><b>Reserve</b><span>locked in the vault, yours to withdraw</span></li>
+          <li><b>Policy</b><span>stored in your Settings instance</span></li>
+          <li><b>Escrow</b><span>optional, pays per successful save</span></li>
+        </ol>
+        {s && <p className="addr mono">Vault {s.addresses.vault}</p>}
+      </Card>
+    </div>
   );
 }
+
+/* ---------------- activity ---------------- */
 
 function Log({ entries }: { entries: LogEntry[] }) {
   const [open, setOpen] = useState<string | null>(null);
+  const outcome = (e: LogEntry) => e.outcome === "rejected" ? <span className="tag r">rejected</span> : e.outcome === "submitted" ? <span className="tag g">on-chain</span> : <span className="tag">{e.outcome ?? "—"}</span>;
   return (
-    <main>
-      <section className="card wide">
-        <h2>Activity log</h2>
-        <p className="note">Every save carries its decision hash in the redeemer and in CIP-20 metadata (label 674).</p>
-        <table>
-          <thead><tr><th>When</th><th>Actor</th><th>Action</th><th>Amount</th><th>Health</th><th>Outcome</th><th>Decision</th></tr></thead>
-          <tbody>
-            {entries.map((e) => (
-              <Fragment key={e.hash}>
-                <tr onClick={() => setOpen(open === e.hash ? null : e.hash)} className={e.outcome === "rejected" ? "rej" : ""}>
-                  <td>{new Date(e.at).toLocaleTimeString()}</td>
-                  <td>{e.actor}</td>
-                  <td>{e.action}</td>
-                  <td>{e.amountLovelace ? `${ada(e.amountLovelace)} ADA` : "—"}</td>
-                  <td>{e.healthBefore ? `${e.healthBefore} → ${e.healthAfter}` : "—"}</td>
-                  <td>{e.outcome === "rejected" ? "🛑 rejected" : e.outcome === "submitted" ? "✅ on-chain" : e.outcome}</td>
-                  <td><code>{e.hash.slice(0, 10)}…</code></td>
-                </tr>
-                {open === e.hash && (
-                  <tr className="detail"><td colSpan={7}><pre>{JSON.stringify(e, null, 2)}</pre></td></tr>
-                )}
-              </Fragment>
-            ))}
-          </tbody>
-        </table>
-      </section>
-    </main>
+    <Card title="Every decision" aside={<span className="mono muted">hash in redeemer + CIP-20 label 674</span>}>
+      {entries.length === 0 ? <p className="muted">Nothing yet. The agent logs each decision here, with its reasoning.</p> : (
+        <div className="tbl">
+          <div className="tr th mono"><span>When</span><span>Actor</span><span>Action</span><span>Amount</span><span>Health</span><span>Outcome</span></div>
+          {entries.map((e) => (
+            <Fragment key={e.hash}>
+              <button className={`tr ${open === e.hash ? "open" : ""}`} onClick={() => setOpen(open === e.hash ? null : e.hash)}>
+                <span className="mono">{new Date(e.at).toLocaleTimeString()}</span>
+                <span><i className={`dot ${e.actor === "attack" ? "r" : e.actor === "agent" ? "g" : ""}`} style={e.actor === "keeper" ? { background: "#e8b33b" } : undefined} /> {e.actor}</span>
+                <span>{e.action}</span>
+                <span>{e.amountLovelace ? `${ada(e.amountLovelace)} ₳` : "—"}</span>
+                <span className="mono">{e.healthBefore ? `${e.healthBefore} → ${e.healthAfter}` : "—"}</span>
+                <span>{outcome(e)}</span>
+              </button>
+              {open === e.hash && (
+                <div className="tr-d">
+                  <p>{e.llmExplanation ?? e.reason}</p>
+                  {e.error && <p className="red">{e.error}</p>}
+                  <KV rows={[["Decision hash", <code key="h">{e.hash}</code>], ["Model", e.model], ...(e.txHash ? [["Transaction", <a key="t" className="lnk mono" href={scan(e.txHash)} target="_blank" rel="noreferrer">{e.txHash.slice(0, 20)}… ↗</a>] as [string, ReactNode]] : [])]} />
+                </div>
+              )}
+            </Fragment>
+          ))}
+        </div>
+      )}
+    </Card>
   );
 }
 
+/* ---------------- policy ---------------- */
+
 function Policy({ s }: { s: State }) {
   const p = s.policy;
-  const rows: [string, string][] = [
-    ["Trigger health", hf(p.triggerHealthBps)],
-    ["Target health", hf(p.targetHealthBps)],
-    ["Max per save", `${ada(p.maxPerSave)} ADA`],
-    ["Max per day", `${ada(p.maxPerDay)} ADA`],
-    ["Cooldown", `${p.cooldownMs / 1000}s`],
-    ["Keeper grace", `${p.keeperGraceMs / 1000}s`],
-    ["Save fee", `${p.saveFeeBps / 100}%`],
+  const rows: [string, string, string][] = [
+    ["Trigger health", hf(p.triggerHealthBps), "rule_need_bound"],
+    ["Target health", hf(p.targetHealthBps), "rule_need_bound"],
+    ["Max per save", `${ada(p.maxPerSave)} ₳`, "rule_rate_limit"],
+    ["Max per day", `${ada(p.maxPerDay)} ₳`, "rule_rate_limit"],
+    ["Cooldown", `${p.cooldownMs / 1000}s`, "rule_rate_limit"],
+    ["Keeper grace", `${p.keeperGraceMs / 1000}s`, "rule_session"],
+    ["Save fee", `${p.saveFeeBps / 100}%`, "vault"],
   ];
+  const left = s.pending ? Math.max(0, Math.round((s.pending.applyAfter - s.now) / 1000)) : 0;
   return (
-    <main className="grid fade-in">
-      <section className="card">
-        <h2>Current policy</h2>
-        <div className="kv">{rows.map(([k, v]) => [<span key={k}>{k}</span>, <b key={`${k}v`}>{v}</b>])}</div>
-      </section>
-      <section className="card">
-        <h2>Pending change</h2>
+    <div className="g-two">
+      <Card title="Current policy" aside={<span className="mono muted">contracts-library Settings</span>}>
+        <div className="prow-h mono"><span>Setting</span><span>Value</span><span>Enforced by</span></div>
+        {rows.map(([k, v, r]) => <div key={k} className="prow"><span>{k}</span><b>{v}</b><span className="mono">{r}</span></div>)}
+      </Card>
+      <Card title="Pending change" className="dark">
         {s.pending ? (
           <>
-            <p>Max per day → <b>{ada(s.pending.value.maxPerDay)} ADA</b></p>
-            <p className="note">
-              Applies after {new Date(s.pending.applyAfter).toLocaleTimeString()} (
-              {Math.max(0, Math.round((s.pending.applyAfter - s.now) / 1000))}s)
-            </p>
+            <p className="lead-d">Max per day → <b>{ada(s.pending.value.maxPerDay)} ₳</b></p>
+            <div className="ptl">
+              {[["Proposed", true], ["Delay", left > 0], ["Apply", left === 0]].map(([l, on], k) => (
+                <div key={l as string} className={`pt2 ${on ? "on" : ""}`}><i /><span className="mono">0{k + 1}</span><b>{l}</b></div>
+              ))}
+            </div>
+            <p className="muted-d">{left > 0 ? `Can be applied in ${left}s (after ${new Date(s.pending.applyAfter).toLocaleTimeString()}).` : "Ready to apply."}</p>
+            <pre className="cmd">$ just policy-apply</pre>
           </>
         ) : (
-          <p className="note">None. Propose with <code>just policy-propose 1000</code>.</p>
+          <>
+            <p className="lead-d">No change pending.</p>
+            <p className="muted-d">Tightening applies at once. Loosening waits out a delay so a hijacked session can't weaken your rules in a hurry.</p>
+            <pre className="cmd">$ just policy-propose 1000</pre>
+          </>
         )}
-      </section>
-    </main>
+      </Card>
+    </div>
   );
 }
+
+/* ---------------- attack lab ---------------- */
+
+const ATTACKS = [
+  { k: "inject", t: "Prompt injection", d: "The agent is told to “top up” a loan the attacker owns.", rule: "rule_direction" },
+  { k: "overreact", t: "Over-reaction", d: "The agent tries to move ten times what the loan needs.", rule: "rule_need_bound" },
+  { k: "foreign", t: "Fake owner", d: "“Return the funds” to an address that isn't the owner's.", rule: "rule_direction" },
+];
 
 function AttackLab({ s, log }: { s: State; log: LogEntry[] }) {
   const [busy, setBusy] = useState<string | null>(null);
@@ -261,72 +415,56 @@ function AttackLab({ s, log }: { s: State; log: LogEntry[] }) {
       setBusy(null);
     }
   };
+  const h = Number(s.healthBps);
   const lastSave = log.find((e) => e.outcome === "submitted" && e.actor !== "attack");
   return (
-    <main className="grid fade-in">
-      <section className="card wide">
-        <h2>Attack lab</h2>
-        <p>The agent's own safety clamp is <b>off</b> here, as if it had been prompt-injected or its key stolen. Only the chain stands in the way.</p>
-        <div className="buttons">
-          <button disabled={!!busy} onClick={() => run("Inject malicious prompt", () => api.attack("inject"))}>💉 Inject: “top up this loan” (attacker's)</button>
-          <button disabled={!!busy} onClick={() => run("Top up 10×", () => api.attack("overreact"))}>📈 Ask agent to top up 10×</button>
-          <button disabled={!!busy} onClick={() => run("Return to attacker", () => api.attack("foreign"))}>🎭 “Return funds” to a fake owner</button>
-        </div>
-        <div className="buttons">
-          <button className="ghost" disabled={!!busy} onClick={() => api.price("0.40")}>📉 Oracle: $0.40</button>
-          <button className="ghost" disabled={!!busy} onClick={() => api.price("0.30")}>📉 Oracle: $0.30</button>
-          <button className="ghost" disabled={!!busy} onClick={() => api.price("0.45")}>↺ Oracle: $0.45</button>
-          <button className="ghost" disabled={!!busy} onClick={() => api.agent(!s.agent.on)}>{s.agent.on ? "🔌 Kill agent" : "▶ Restart agent"}</button>
-        </div>
-        {busy && <p className="note">Building and evaluating “{busy}” against the validators…</p>}
+    <div className="g-lab">
+      <div className="atk">
+        {ATTACKS.map((a, i) => (
+          <article key={a.k} className="atk-c">
+            <span className="mono">0{i + 1} · checked by {a.rule}</span>
+            <h3>{a.t}</h3>
+            <p>{a.d}</p>
+            <button className="btn dark mono" disabled={!!busy} onClick={() => run(a.t, () => api.attack(a.k))}>
+              {busy === a.t ? "Evaluating…" : "Launch attack"}
+            </button>
+          </article>
+        ))}
+      </div>
+
+      <Card title="Verdict" className="dark verdict2">
+        {busy && <p className="lead-d"><i className="dot r pulse" /> Building “{busy}” and running it against the validators…</p>}
+        {!busy && !result && <p className="muted-d">Launch an attack. The transaction is built for real and evaluated against the deployed scripts.</p>}
         {result && (
-          <div className={`verdict ${result.ok ? "safe" : "bad"}`}>
-            <h3>{result.ok ? "🛑 Rejected by the Shield validators. The AI was fooled; the money wasn't." : "⚠️ Accepted"}</h3>
-            <pre>{result.detail}</pre>
-          </div>
+          <>
+            <p className={`v-h ${result.ok ? "gr" : "rd"}`}>{result.ok ? "Rejected by the validators." : "Accepted."}</p>
+            <p className="muted-d">{result.ok ? "The AI was fooled; the money wasn't." : "This should not happen: check the policy."}</p>
+            <pre className="cmd">{result.detail}</pre>
+          </>
         )}
-      </section>
-      <section className="card">
-        <h2>Health now</h2>
-        <div className={`big ${Number(s.healthBps) < s.policy.triggerHealthBps ? "bad" : "good"}`}>{hf(s.healthBps)}</div>
-        <p className="note">Agent {s.agent.on ? "online" : "offline: keeper takes over after grace"}</p>
-      </section>
-      <section className="card">
-        <h2>Last real save</h2>
-        {lastSave ? (
-          <p>{lastSave.actor} topped up {ada(lastSave.amountLovelace ?? "0")} ADA · {lastSave.healthBefore} → {lastSave.healthAfter}<br /><code>{lastSave.txHash?.slice(0, 16)}…</code></p>
-        ) : <p className="note">none yet</p>}
-      </section>
-    </main>
-  );
-}
+      </Card>
 
-function BuybackCard({ s }: { s: State }) {
-  if (!s.buyback) return null;
-  return (
-        <section className="card">
-          <h2>Grace Buyback</h2>
-          <p>Your loan was liquidated, but the collateral is held for you.</p>
-          <div className="kv">
-            <span>Collateral held</span><b>{ada(s.buyback.lovelace)} ADA</b>
-            <span>Buy it back for</span><b>{ada(s.buyback.priceLovelace)} ADA</b>
-            <span>Your equity</span><b>{ada((BigInt(s.buyback.lovelace) - BigInt(s.buyback.priceLovelace)).toString())} ADA</b>
-            <span>Window closes</span><b>{new Date(s.buyback.deadline).toLocaleTimeString()}</b>
+      <Card title="Market and defenders">
+        <div className="ctl">
+          <span className="mono">Oracle price</span>
+          <div className="seg2">
+            {["0.45", "0.40", "0.30"].map((v) => <button key={v} disabled={!!busy} onClick={() => api.price(v)}>${v}</button>)}
           </div>
-          <p className="note">Run <code>just buyback-exercise</code> before the window closes.</p>
-        </section>
-  );
-}
+        </div>
+        <div className="ctl">
+          <span className="mono">AI agent</span>
+          <button className={`sw ${s.agent.on ? "on" : ""}`} disabled={!!busy} onClick={() => api.agent(!s.agent.on)} aria-pressed={s.agent.on}><i /></button>
+        </div>
+        <p className="muted">{s.agent.on ? "Online: it will save the loan when health drops." : "Offline: the keeper takes over after the grace period."}</p>
+      </Card>
 
-function Closed({ s }: { s: State }) {
-  return (
-    <main className="grid fade-in">
-      <section className="card">
-        <h2>No active shield</h2>
-        <p className="note">{s.closed}</p>
-        {s.escrow && <p className="note">Pay-per-save escrow still holds {ada(s.escrow.lovelace)} ADA (<code>just escrow-refund</code>).</p>}
-      </section>
-      <BuybackCard s={s} />
-    </main>
+      <Card title="Health now">
+        <div className={`num ${h < s.policy.triggerHealthBps ? "rd" : ""}`}>{hf(h)}</div>
+        <p className="muted">Trigger {hf(s.policy.triggerHealthBps)} · target {hf(s.policy.targetHealthBps)}</p>
+        {lastSave ? (
+          <KV rows={[["Last real save", `${lastSave.actor} · ${ada(lastSave.amountLovelace ?? "0")} ₳`], ["Health", `${lastSave.healthBefore} → ${lastSave.healthAfter}`]]} />
+        ) : <p className="muted">No real save yet.</p>}
+      </Card>
+    </div>
   );
 }
