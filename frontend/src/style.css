@@ -231,3 +231,18 @@ label { display:block; margin:16px 0; font-size:14px; } input[type=range] { widt
   .node { padding:18px; }
   .stats b { font-size:34px; }
 }
+
+/* ---------- rebuilt landing sections ---------- */
+.eyebrow { display:block; text-align:center; font:500 12px var(--sans); text-transform:uppercase; letter-spacing:.14em; color:var(--dim); margin-bottom:16px; }
+.sect > p.center.mut b { color:#fff; font-weight:500; }
+.steps { margin-bottom:8px; }
+.steps .rule { position:relative; }
+.split { display:grid; grid-template-columns:1fr 1.1fr; gap:32px; margin-top:48px; align-items:start; }
+.split.even { grid-template-columns:1fr 1fr; }
+.split .qs { margin-top:0; width:100%; }
+.repo { display:grid; gap:0; border-top:1px solid var(--hairline); }
+.ritem { display:grid; grid-template-columns:110px 1fr; gap:16px; padding:18px 0; border-bottom:1px solid var(--hairline); }
+.ritem code { color:#fff; font-size:13px; padding-top:2px; } .ritem p { margin:0; color:var(--muted); line-height:1.55; font-size:15px; }
+.pcard ul { margin:12px 0 0; padding:0; list-style:none; } .pcard li { color:var(--muted); padding:9px 0; border-top:1px solid var(--hairline); font-size:15px; line-height:1.45; }
+.pcard li:first-child { border-top:0; }
+@media (max-width:900px) { .split, .split.even { grid-template-columns:1fr; } .ritem { grid-template-columns:1fr; gap:4px; } }
