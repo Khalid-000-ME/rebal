@@ -45,3 +45,4 @@ blueprint/plutus.json
 .agents/
 .claude/skills/
 skills-lock.json
+off-chain/.cache/

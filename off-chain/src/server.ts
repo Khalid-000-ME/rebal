@@ -2,6 +2,7 @@
 // Runs next to the agent with the same env (devnet or preprod).
 //   npx tsx src/server.ts      (port SHIELD_API_PORT, default 8787)
 import { createServer } from "node:http";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 
 import { client, loadEnv, loadUser, roleWallet, waitForTx } from "./node.js";
 import { snapshot, cycle, attack, short } from "./agent/run.js";
@@ -79,17 +80,63 @@ async function buybackState(c: Awaited<ReturnType<typeof client>>, user: ReturnT
 }
 
 // One chain read at a time, shared by every poller; serve the last snapshot while a refresh runs,
-// so a slow public provider never piles up requests.
-let snap: { at: number; v: unknown } | null = null;
-let refreshing: Promise<unknown> | null = null;
-function cachedState(): Promise<unknown> {
-  if (!refreshing && (!snap || Date.now() - snap.at > 5000)) {
-    refreshing = state()
-      .catch(closedState)
-      .then((v) => (snap = { at: Date.now(), v }).v)
-      .finally(() => (refreshing = null));
+// so a slow public provider never piles up requests. The last good snapshot is kept on disk and
+// served (marked stale) while the provider is unreachable, instead of a misleading "not found".
+const CACHE = `.cache/state.${env.network}.json`;
+type Snap = { at: number; v: Record<string, unknown> };
+let snap: Snap | null = null;
+try {
+  snap = { ...JSON.parse(readFileSync(CACHE, "utf8")), at: 0 };
+} catch {
+  /* no cache yet */
+}
+let lastGood = snap ? Number((snap.v as { now?: number }).now ?? 0) : 0;
+let offlineSince: number | null = null;
+let refreshing: Promise<void> | null = null;
+
+/** Is the chain provider answering at all? (Koios returns [] on failure, which looks like "not found".) */
+async function providerUp(): Promise<boolean> {
+  if (env.isDevnet) return true;
+  try {
+    const r = await fetch(`https://${env.network}.koios.rest/api/v1/tip`, { signal: AbortSignal.timeout(8000) });
+    return r.ok;
+  } catch {
+    return false;
   }
-  return snap ? Promise.resolve(snap.v) : refreshing!;
+}
+
+function refresh(): Promise<void> {
+  return (refreshing ??= (async () => {
+    let v: Record<string, unknown> | null = null;
+    try {
+      v = await state();
+    } catch (e) {
+      if (await providerUp()) v = await closedState(e);
+    }
+    if (v) {
+      offlineSince = null;
+      lastGood = Date.now();
+      snap = { at: Date.now(), v };
+      try {
+        mkdirSync(".cache", { recursive: true });
+        writeFileSync(CACHE, json(v));
+      } catch {
+        /* cache is best effort */
+      }
+    } else {
+      offlineSince ??= Date.now();
+      if (snap) snap.at = Date.now();
+    }
+  })().finally(() => (refreshing = null)));
+}
+
+async function cachedState(): Promise<unknown> {
+  if (!refreshing && (!snap || Date.now() - snap.at > 5000)) void refresh();
+  if (!snap) await Promise.race([refreshing, new Promise((r) => setTimeout(r, 8000))]);
+  const agent = { on: agentOn, lastBeat: lastAgentBeat, note: lastAgentNote };
+  const provider = offlineSince ? { offlineSince, lastGood: lastGood || null } : undefined;
+  if (!snap) return { network: env.network, offline: true, agent, provider };
+  return { ...snap.v, agent, provider };
 }
 
 async function agentLoop() {
