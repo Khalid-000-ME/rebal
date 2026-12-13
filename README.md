@@ -1,8 +1,8 @@
 # Rebal
 
-**An AI that can only save your money, never move it away.**
+**The safety layer between your AI agent and your money.**
 
-Rebal lets an AI agent defend your DeFi position 24/7 (top up collateral when the price drops) while the blockchain guarantees that the agent can move your reserve **only into your own positions or back to you**, never anywhere else. That holds however the agent is prompted, hacked or wrong.
+Rebal is an on-chain safety layer for AI agents that manage money. Rebal lets an AI agent defend your DeFi position 24/7 (top up collateral when the price drops) while the blockchain guarantees that the agent can move your reserve **only into your own positions or back to you**, never anywhere else. That holds however the agent is prompted, hacked or wrong.
 
 Built for the Cardano DevX Hackathon (alwaystrue × Input Output), DeFi track. Scaffolded with `cardano-init --contracts-library -d yaci`.
 
@@ -66,7 +66,7 @@ Requirements: Aiken v1.1.24, Node ≥ 22, `just`. For the devnet test you also n
 ```bash
 just build
 just test       # Aiken unit + property tests, off-chain unit tests,
-                # the full 5-scene demo on an in-memory chain (real script evaluation),
+                # the full 6-scene demo on an in-memory chain (real script evaluation),
                 # then the same demo on a Yaci devnet
 ```
 
@@ -79,7 +79,7 @@ cp off-chain/.env.example off-chain/.env.local    # uses the keyless Koios API (
 just -f off-chain/Justfile keys                   # shows the operator address; fund it from the preprod faucet
 just fund                                         # operator pays the other demo roles
 just deploy                                       # oracle, global Settings, reference scripts, rule registration
-just demo                                         # the 5 scenes, end to end
+just demo                                         # the 6 scenes, end to end
 ```
 
 Or step by step: `just loan-open`, `just shield-create`, `just oracle-set 0.40`, `just agent`, `just attack inject|overreact|foreign`, `just keeper`, `just owner-withdraw`, `just oracle-set 0.19`, `just liquidate`, `just buyback-exercise` (or, after the window, `just buyback-claim`), `just escrow-refund`, `just policy-propose 1000`, `just policy-apply`.
@@ -87,11 +87,32 @@ Or step by step: `just loan-open`, `just shield-create`, `just oracle-set 0.40`,
 ### Web app
 
 ```bash
-just serve      # terminal 1: local API + agent loop (reads the chain with your provider key)
-just frontend   # terminal 2: http://localhost:5173   (attack lab: http://localhost:5173/?demo=1)
+just serve      # terminal 1: local API + agent loop on :8787
+just frontend   # terminal 2: http://localhost:5173
 ```
 
+- `http://localhost:5173/` is the landing page: what Rebal is, how a save works, the four rules, the "bad night" routes, the preprod proof and a FAQ (including what is mocked).
+- `http://localhost:5173/#app` is the app: live monitor (health dial, reserve, defenders, escrow, last save), activity log (every decision with its hash and the agent's reasoning), policy (with pending changes), and setup.
+- `http://localhost:5173/?demo=1#app` adds the attack lab: launch the three attacks, move the oracle price, switch the agent off.
+
 Copy `frontend/.env.example` to `frontend/.env` if the API isn't on `localhost:8787`.
+
+**Provider outages.** On preprod the API reads the chain through the public Koios API. If Koios stops answering, the API keeps serving the last good reading (saved in `off-chain/.cache/`) and the app shows a banner instead of a wrong "no shield" message. To demo without any public provider, run everything on a local devnet:
+
+```bash
+just -f devnet/Justfile dev     # terminal 1: persistent Yaci devnet; writes INDEXER_URL into .env
+just fund && just deploy && just loan-open && just shield-create
+just serve                      # terminal 2 (picks the devnet up from .env)
+just frontend                   # terminal 3
+```
+
+### Screenshots
+
+| Landing | Live monitor |
+|---|---|
+| ![Landing](docs/screenshots/landing.png) | ![Live monitor](docs/screenshots/monitor.png) |
+| **Attack lab** | **Activity** |
+| ![Attack lab](docs/screenshots/attack-lab.png) | ![Activity](docs/screenshots/activity.png) |
 
 ### Optional: Claude explanations
 
@@ -147,7 +168,8 @@ The full deployment (seeds, reference-script UTxOs) is in `off-chain/deployment.
 - Preprod uses the public Koios API (Blockfrost no longer accepts sign-ups); scripts are evaluated locally with the same evaluator as the tests.
 - The web app talks to a local API that holds the demo role keys. A production frontend would sign owner actions with a CIP-30 wallet (the SDK is browser-safe).
 - Not built: perps adapter, on-chain alert UTxO, dual-oracle guard.
-- On Apple Silicon without Rosetta, the devnet test runs Yaci in its native Yano-only mode (chosen automatically).
+- On Apple Silicon without Rosetta, the devnet (test and `dev`) runs Yaci in its native Yano-only mode (chosen automatically).
+- The live preprod web app depends on the public Koios API being up; during an outage it shows the last good reading.
 
 ## Team
 
@@ -159,5 +181,7 @@ The full deployment (seeds, reference-script UTxOs) is in `off-chain/deployment.
 - [contracts-library-aiken](https://github.com/input-output-hk/contracts-library) v0.1.0 and `@contracts-library/meshjs` 0.2.0 (Settings, authorization, withdraw-0 helpers).
 - [aiken-lang/stdlib](https://github.com/aiken-lang/stdlib) v4.0.0, [aiken-lang/fuzz](https://github.com/aiken-lang/fuzz) v2.2.0.
 - [MeshJS](https://meshjs.dev) 2.0.1, [Yaci DevKit](https://devkit.yaci.xyz), React, Vite, `@anthropic-ai/sdk`.
+- Fonts: Geist and Geist Mono (SIL OFL), loaded from Google Fonts.
+- The background video was rendered by `frontend/scripts/render-ribbons.mjs` (our own code).
 
 License: Apache-2.0.
