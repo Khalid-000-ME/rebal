@@ -51,6 +51,7 @@ export type LogEntry = {
 };
 
 const TOKEN_KEY = "rebal-api-token";
+const AGENT_KEY = "rebal-agent-on";
 
 async function call<T>(path: string, post = false, retry = true): Promise<T> {
   const headers: Record<string, string> = {};
@@ -71,10 +72,15 @@ async function call<T>(path: string, post = false, retry = true): Promise<T> {
 }
 
 export const api = {
-  state: () => call<State>("/api/state"),
+  // The hosted API has no memory between requests, so the viewer's agent switch rides along.
+  state: () => call<State>(`/api/state?agent=${localStorage.getItem(AGENT_KEY) === "0" ? 0 : 1}`),
   log: () => call<LogEntry[]>("/api/log"),
   price: (usd: string) => call<{ tx: string }>(`/api/price?usd=${usd}`, true),
-  agent: (on: boolean) => call<{ agentOn: boolean }>(`/api/agent?on=${on ? 1 : 0}`, true),
+  agent: async (on: boolean) => {
+    const r = await call<{ agentOn: boolean }>(`/api/agent?on=${on ? 1 : 0}`, true);
+    localStorage.setItem(AGENT_KEY, on ? "1" : "0");
+    return r;
+  },
   attack: (kind: string) => call<{ accepted: boolean; detail: string }>(`/api/attack/${kind}`, true),
   ownerWithdraw: () => call<{ tx: string }>("/api/owner-withdraw", true),
 };
