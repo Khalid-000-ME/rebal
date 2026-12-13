@@ -106,6 +106,10 @@ just serve                      # terminal 2 (picks the devnet up from .env)
 just frontend                   # terminal 3
 ```
 
+### Hosting the web app
+
+The frontend is static (`frontend/`, Vite, output `dist`) and deploys to Vercel as is. The API (`off-chain/src/server.ts`) is a long-running process that holds the demo keys, so host it separately (a VM, Render, Railway, Fly, or a tunnel to your machine) and point `frontend/vercel.json`'s `/api` rewrite at it. Set `SHIELD_API_TOKEN` on the API to lock the write endpoints (price, agent switch, attacks, withdraw); the web app asks for the token the first time a write is rejected. Reads stay public. Never put key files in the frontend host.
+
 ### Screenshots
 
 | Landing | Live monitor |
