@@ -78,6 +78,20 @@ async function buybackState(c: Awaited<ReturnType<typeof client>>, user: ReturnT
   return { lovelace, priceLovelace: b.datum.priceLovelace.toString(), deadline: b.datum.deadline };
 }
 
+// One chain read at a time, shared by every poller; serve the last snapshot while a refresh runs,
+// so a slow public provider never piles up requests.
+let snap: { at: number; v: unknown } | null = null;
+let refreshing: Promise<unknown> | null = null;
+function cachedState(): Promise<unknown> {
+  if (!refreshing && (!snap || Date.now() - snap.at > 5000)) {
+    refreshing = state()
+      .catch(closedState)
+      .then((v) => (snap = { at: Date.now(), v }).v)
+      .finally(() => (refreshing = null));
+  }
+  return snap ? Promise.resolve(snap.v) : refreshing!;
+}
+
 async function agentLoop() {
   const c = await client(env);
   const w = await roleWallet("agent", env);
@@ -106,7 +120,7 @@ createServer(async (req, res) => {
   res.setHeader("access-control-allow-origin", "*");
   const url = new URL(req.url ?? "/", "http://x");
   try {
-    if (url.pathname === "/api/state") return res.end(json(await state().catch(closedState)));
+    if (url.pathname === "/api/state") return res.end(json(await cachedState()));
     if (url.pathname === "/api/log") return res.end(json(readLog().reverse()));
     if (req.method !== "POST") return res.writeHead(404).end("{}");
     const c = await client(env);
