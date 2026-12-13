@@ -2,6 +2,7 @@
 // Runs next to the agent with the same env (devnet or preprod).
 //   npx tsx src/server.ts      (port SHIELD_API_PORT, default 8787)
 import { createServer } from "node:http";
+import { timingSafeEqual } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 
 import { client, loadEnv, loadUser, roleWallet, waitForTx } from "./node.js";
@@ -162,14 +163,24 @@ async function agentLoop() {
   }
 }
 
+// Optional shared token for write endpoints. Unset = open (local dev).
+const apiToken = process.env.SHIELD_API_TOKEN ?? "";
+function authorized(h: string | string[] | undefined): boolean {
+  if (!apiToken) return true;
+  const a = Buffer.from(String(h ?? "")), b = Buffer.from(apiToken);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
 createServer(async (req, res) => {
   res.setHeader("content-type", "application/json");
   res.setHeader("access-control-allow-origin", "*");
+  res.setHeader("access-control-allow-headers", "x-rebal-token");
   const url = new URL(req.url ?? "/", "http://x");
   try {
     if (url.pathname === "/api/state") return res.end(json(await cachedState()));
     if (url.pathname === "/api/log") return res.end(json(readLog().reverse()));
     if (req.method !== "POST") return res.writeHead(404).end("{}");
+    if (!authorized(req.headers["x-rebal-token"])) return res.writeHead(401).end(json({ error: "token required" }));
     const c = await client(env);
     const user = loadUser(env);
     if (url.pathname === "/api/price") {

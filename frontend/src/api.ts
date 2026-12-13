@@ -50,8 +50,21 @@ export type LogEntry = {
   error?: string;
 };
 
-async function call<T>(path: string, post = false): Promise<T> {
-  const r = await fetch(path, { method: post ? "POST" : "GET" });
+const TOKEN_KEY = "rebal-api-token";
+
+async function call<T>(path: string, post = false, retry = true): Promise<T> {
+  const headers: Record<string, string> = {};
+  const token = localStorage.getItem(TOKEN_KEY);
+  if (post && token) headers["x-rebal-token"] = token;
+  const r = await fetch(path, { method: post ? "POST" : "GET", headers });
+  if (r.status === 401 && post && retry) {
+    const t = window.prompt("This demo's write actions need an access token:");
+    if (t) {
+      localStorage.setItem(TOKEN_KEY, t.trim());
+      return call<T>(path, post, false);
+    }
+  }
+  if (r.status === 401) localStorage.removeItem(TOKEN_KEY);
   const body = await r.json();
   if (!r.ok) throw new Error(body.error ?? r.statusText);
   return body as T;
