@@ -10,7 +10,11 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const blueprintPath = resolve(here, "..", "..", "blueprint", "plutus.json");
+const built = resolve(here, "..", "..", "blueprint", "plutus.json");
+// Hosted builds have no Aiken toolchain: they use the blueprint the preprod
+// deployment (deployment.preprod.json) was made from, pinned next to it.
+const pinned = resolve(here, "..", "blueprint.preprod.json");
+const blueprintPath = existsSync(built) ? built : pinned;
 const outPath = resolve(here, "..", "src", "blueprint.generated.ts");
 
 const header =
