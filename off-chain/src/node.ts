@@ -117,11 +117,15 @@ export function walletFile(role: Role, env: Env) {
 
 /** Load (or create) a role's throwaway wallet. Keys live in off-chain/keys (gitignored). */
 export async function roleWallet(role: Role, env: Env): Promise<{ wallet: MeshWallet; address: string; keyHash: string }> {
-  mkdirSync(KEYS_DIR, { recursive: true });
+  // Hosted deployments pass mnemonics as SHIELD_KEY_<ROLE> (space-separated) and never mint new wallets.
+  const fromEnv = (process.env[`SHIELD_KEY_${role.toUpperCase()}`] ?? "").trim();
   const file = walletFile(role, env);
   let words: string[];
-  if (existsSync(file)) words = JSON.parse(readFileSync(file, "utf-8")).mnemonic;
+  if (fromEnv) words = fromEnv.split(/\s+/);
+  else if (existsSync(file)) words = JSON.parse(readFileSync(file, "utf-8")).mnemonic;
+  else if (process.env.VERCEL) throw new Error(`SHIELD_KEY_${role.toUpperCase()} is not set`);
   else {
+    mkdirSync(KEYS_DIR, { recursive: true });
     words = MeshWallet.brew() as string[];
     writeFileSync(file, JSON.stringify({ role, mnemonic: words }, null, 2), { mode: 0o600 });
   }
@@ -149,14 +153,20 @@ export function saveJson(path: string, v: unknown) {
   writeFileSync(path, `${JSON.stringify(v, (_k, x) => (typeof x === "bigint" ? x.toString() : x), 2)}\n`);
 }
 
+/** JSON from an env var (hosted deployments) or else from a file. */
+function fromEnvOr<T>(name: string, path: string): T | null {
+  const v = (process.env[name] ?? "").trim();
+  return v ? (JSON.parse(v) as T) : loadJson<T>(path);
+}
+
 export async function client(env: Env): Promise<ShieldClient> {
-  const d = loadJson<Deployment>(deploymentFile(env));
+  const d = fromEnvOr<Deployment>("SHIELD_DEPLOYMENT_JSON", deploymentFile(env));
   if (!d) throw new Error(`No deployment for ${env.network}: run \`just deploy\` first.`);
   return new ShieldClient(env.provider, await resolveNetwork(env, env.provider), d, env.networkId, env.emulator?.evaluator ?? publicEvaluator(env));
 }
 
 export function loadUser(env: Env): ShieldUser & { loanId: string } {
-  const u = loadJson<ShieldUser & { loanId: string }>(userFile(env));
+  const u = fromEnvOr<ShieldUser & { loanId: string }>("SHIELD_USER_JSON", userFile(env));
   if (!u) throw new Error("No shield yet: run `just shield-create`.");
   return u;
 }

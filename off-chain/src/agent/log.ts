@@ -4,7 +4,8 @@ import { createHash } from "node:crypto";
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 
-export const LOG_DIR = process.env.SHIELD_LOG_DIR ?? resolve(import.meta.dirname, "../../logs");
+export const LOG_DIR =
+  process.env.SHIELD_LOG_DIR ?? (process.env.VERCEL ? "/tmp/rebal-logs" : resolve(import.meta.dirname, "../../logs"));
 
 export type Decision = {
   at: string;
@@ -29,8 +30,12 @@ export function decisionHash(d: Decision): string {
 }
 
 export function record(d: Decision, hash = decisionHash(d)): string {
-  mkdirSync(LOG_DIR, { recursive: true });
-  writeFileSync(resolve(LOG_DIR, `${Date.now()}-${hash.slice(0, 16)}.json`), JSON.stringify({ hash, ...d }, null, 2));
+  try {
+    mkdirSync(LOG_DIR, { recursive: true });
+    writeFileSync(resolve(LOG_DIR, `${Date.now()}-${hash.slice(0, 16)}.json`), JSON.stringify({ hash, ...d }, null, 2));
+  } catch {
+    /* read-only filesystem: the hash still goes on-chain */
+  }
   return hash;
 }
 

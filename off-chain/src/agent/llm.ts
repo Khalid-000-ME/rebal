@@ -5,7 +5,6 @@
 // deterministic, as `just test` does. Claude wins when both keys are set.
 // Runtime prompts for the product's own agent live in ../../prompts/.
 import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
 import Anthropic from "@anthropic-ai/sdk";
 
 const useClaude = () => Boolean(process.env.ANTHROPIC_API_KEY) || process.env.AGENT_LLM === "claude";
@@ -41,7 +40,13 @@ async function explainNvidia(facts: Record<string, unknown>): Promise<string | u
   return body.choices?.[0]?.message?.content?.trim() || undefined;
 }
 
-const SYSTEM = readFileSync(resolve(import.meta.dirname, "../../prompts/explain.md"), "utf-8");
+const SYSTEM = (() => {
+  try {
+    return readFileSync(new URL("../../prompts/explain.md", import.meta.url), "utf-8");
+  } catch {
+    return "Explain this vault action to its owner in at most two plain sentences, using only the facts given.";
+  }
+})();
 
 export async function explain(facts: Record<string, unknown>): Promise<string | undefined> {
   if (!llmEnabled()) return undefined;
