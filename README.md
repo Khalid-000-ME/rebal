@@ -108,7 +108,14 @@ just frontend                   # terminal 3
 
 ### Hosting the web app
 
-The frontend is static (`frontend/`, Vite, output `dist`) and deploys to Vercel as is. The API (`off-chain/src/server.ts`) is a long-running process that holds the demo keys, so host it separately (a VM, Render, Railway, Fly, or a tunnel to your machine) and point `frontend/vercel.json`'s `/api` rewrite at it. Set `SHIELD_API_TOKEN` on the API to lock the write endpoints (price, agent switch, attacks, withdraw); the web app asks for the token the first time a write is rejected. Reads stay public. Never put key files in the frontend host.
+The hosted demo is one Vercel project with Root Directory `frontend`: the static app plus a serverless API (`frontend/api/rebal.ts`), which reuses the local server's handlers (`off-chain/src/api.ts`) against preprod through Koios. There is no always-on loop: each fresh `/api/state` read runs one agent (or keeper) pass first, and a 20-second CDN cache bounds how often that happens. Set these as Vercel environment variables, never in the frontend:
+
+- `SHIELD_KEY_OPERATOR`, `SHIELD_KEY_OWNER`, `SHIELD_KEY_AGENT`, `SHIELD_KEY_KEEPER`, `SHIELD_KEY_ATTACKER`: the role mnemonics (space-separated)
+- `SHIELD_USER_JSON`: the contents of `off-chain/shield-user.preprod.json`
+- `SHIELD_API_TOKEN`: locks the write endpoints; the app asks for it on the first rejected write
+- optional: `KOIOS_TOKEN` (free key from koios.rest, raises the daily request cap), `ANTHROPIC_API_KEY` or `NVIDIA_API_KEY`
+
+Limits: the decision log lives in the function's temporary storage, so the Activity page shows only recent entries; the agent switch is kept per viewer.
 
 ### Screenshots
 
