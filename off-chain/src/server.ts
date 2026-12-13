@@ -86,7 +86,7 @@ const CACHE = `.cache/state.${env.network}.json`;
 type Snap = { at: number; v: Record<string, unknown> };
 let snap: Snap | null = null;
 try {
-  snap = { ...JSON.parse(readFileSync(CACHE, "utf8")), at: 0 };
+  snap = { at: 0, v: JSON.parse(readFileSync(CACHE, "utf8")) };
 } catch {
   /* no cache yet */
 }
