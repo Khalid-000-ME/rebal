@@ -2,6 +2,10 @@ export type State = {
   network: string;
   /** Set when the shield or the loan is gone: only `escrow` / `buyback` are meaningful. */
   closed?: string;
+  /** No snapshot at all yet and the chain provider is unreachable. */
+  offline?: boolean;
+  /** Set while the chain provider is unreachable: the data shown is the last good snapshot. */
+  provider?: { offlineSince: number; lastGood: number | null };
   now: number;
   priceE6: string;
   oracleUpdatedAt: number;

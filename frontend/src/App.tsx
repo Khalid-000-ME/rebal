@@ -79,6 +79,7 @@ export function App() {
     };
   }, []);
 
+  const live = state && !state.offline ? state : null;
   const tabs: Tab[] = ["monitor", "log", "policy", "setup", ...(demoMode ? (["attack"] as Tab[]) : [])];
   const pick = (t: Tab) => { setTab(t); setNav(false); scrollTo(0, 0); };
 
@@ -94,7 +95,7 @@ export function App() {
           </button>
         ))}
         <div className="s-foot">
-          <div className="s-stat"><i className={`dot ${state?.agent.on ? "g" : "r"}`} /><span>Agent {state ? (state.agent.on ? "online" : "offline") : "…"}</span></div>
+          <div className="s-stat"><i className={`dot ${state?.agent?.on ? "g" : "r"}`} /><span>Agent {state?.agent ? (state.agent.on ? "online" : "offline") : "…"}</span></div>
           <div className="s-stat"><i className="dot" style={{ background: "#e8b33b" }} /><span>Keeper standing by</span></div>
           <div className="s-net mono"><i className="dot g pulse" />{state?.network ?? "connecting"}</div>
         </div>
@@ -108,18 +109,25 @@ export function App() {
             <h1>{TITLES[tab][0]}</h1>
           </div>
           <div className="a-actions">
-            {state && <span className="a-pill mono"><i className="dot g pulse" />ADA ${(Number(state.priceE6) / 1e6).toFixed(4)}</span>}
+            {live?.priceE6 && <span className="a-pill mono"><i className={`dot ${state?.provider ? "" : "g pulse"}`} />ADA ${(Number(live.priceE6) / 1e6).toFixed(4)}</span>}
             {!demoMode && <a className="a-pill mono" href="?demo=1#app">Attack lab</a>}
           </div>
         </header>
         {err && <div className="a-banner"><i className="dot r" />Can't reach the Rebal API ({err}). Start it with <code>just serve</code>.</div>}
+        {state?.provider && (
+          <div className="a-banner warn"><i className="dot pulse" style={{ background: "#c98a12" }} />
+            The preprod chain provider (Koios) isn't responding{state.provider.lastGood ? <>, so this shows the last reading from {new Date(state.provider.lastGood).toLocaleTimeString()}</> : null}. It refreshes on its own when the provider is back.
+          </div>
+        )}
         {!state && !err && <div className="a-loading mono">Reading the chain… (preprod via a public API, this can take a minute)</div>}
         <div className="a-page" key={tab}>
-          {state && tab === "monitor" && (state.closed ? <Closed s={state} /> : <Monitor s={state} log={log} />)}
-          {tab === "setup" && <Setup s={state} />}
+          {state?.offline && tab !== "setup" && tab !== "log" && <Outage down={!!state.provider} />}
+          {live && tab === "monitor" && (live.closed ? <Closed s={live} /> : <Monitor s={live} log={log} />)}
+          {tab === "setup" && <Setup s={live} />}
           {tab === "log" && <Log entries={log} />}
-          {state && tab === "policy" && <Policy s={state} />}
-          {state && tab === "attack" && <AttackLab s={state} log={log} />}
+          {live && !live.closed && tab === "policy" && <Policy s={live} />}
+          {live && !live.closed && tab === "attack" && <AttackLab s={live} log={log} />}
+          {live?.closed && (tab === "policy" || tab === "attack") && <Closed s={live} />}
         </div>
       </main>
     </div>
@@ -258,6 +266,19 @@ function BuybackCard({ s }: { s: State }) {
       </div>
       <pre className="cmd">$ just buyback-exercise</pre>
     </Card>
+  );
+}
+
+function Outage({ down }: { down: boolean }) {
+  return (
+    <div className="g-mon">
+      <Card title={down ? "Chain provider unreachable" : "Reading the chain"} className="hero-card dark">
+        <p className="lead-d">{down ? "Preprod's public Koios API isn't answering right now, and there's no earlier reading saved yet." : "The first reading from preprod is taking a while. The public API is slow at the moment."}</p>
+        <p className="muted-d">The contracts and your funds are unaffected: this is only the read path. The page fills in on its own as soon as the provider is back. Meanwhile you can browse the activity log, or run the whole flow locally on a devnet:</p>
+        <pre className="cmd">$ just -f devnet/Justfile dev{"\n"}$ just deploy && just serve</pre>
+        <p className="muted-d">Every scene also has a preprod transaction you can open on Cardanoscan from the landing page.</p>
+      </Card>
+    </div>
   );
 }
 
