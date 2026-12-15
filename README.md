@@ -2,6 +2,8 @@
 
 **The safety layer between your AI agent and your money.**
 
+**[Pitch deck (PDF)](docs/pitch/Rebal-pitch.pdf)** · **[Live app on preprod](https://rebal.luffyy.tech)** · [Attack lab](https://rebal.luffyy.tech/?demo=1#app)
+
 Rebal is an on-chain safety layer for AI agents that manage money. Rebal lets an AI agent defend your DeFi position 24/7 (top up collateral when the price drops) while the blockchain guarantees that the agent can move your reserve **only into your own positions or back to you**, never anywhere else. That holds however the agent is prompted, hacked or wrong.
 
 Built for the Cardano DevX Hackathon (alwaystrue × Input Output), DeFi track. Scaffolded with `cardano-init --contracts-library -d yaci`.
